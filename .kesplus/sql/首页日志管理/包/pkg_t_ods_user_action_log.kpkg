@@ -1,0 +1,325 @@
+CREATE OR REPLACE PACKAGE "homePage"."pkg_t_ods_user_action_log" AUTHID CURRENT_USER AS
+	FUNCTION add(jsonData jsonb) RETURN JSONB;
+	FUNCTION update(jsonData jsonb) RETURN JSONB;
+	PROCEDURE del(ids varchar);
+	FUNCTION get_by_id(id varchar) RETURN JSONB;
+	FUNCTION list(jsonData jsonb) RETURN JSONB;
+	FUNCTION page(jsonData jsonb) RETURN JSONB;
+
+	/*工作流表单回调存储过程定义*/
+	PROCEDURE workflowCallback (flowContent JSONB);
+
+	--当前业务主表的表名
+	TB_NAME VARCHAR := 't_ods_user_action_log';
+
+	--当前业务主表的主键字段
+	PK_COLUMN_NAME VARCHAR := 'id';
+
+	--分页查询页面的筛选条件 JSON数组形式,包括tableName、tableAlias、keyName、queryType和blurry
+	--例如:[{"blurry": "value_a", "keyName": "columnA", "queryType": "=", "tableName": "table_a", "tableAlias": "t"}] 代表table_a的筛选条件,使用时表示为 t."columnA" = 'value_a'
+	CONDITIONS JSON := '[]'::JSON;
+
+	--表单和业务字段的映射关系
+	ALIAS_DEFINITION JSONB := '[{"alias": "t1", "columns": [{"inForm": false, "inTable": false, "columnName": "id", "columnAlias": "id"}, {"inForm": false, "inTable": false, "columnName": "dept_id", "columnAlias": "deptId"}, {"inForm": false, "inTable": false, "columnName": "module_code", "columnAlias": "moduleCode"}, {"inForm": true, "inTable": true, "columnName": "item_id", "columnAlias": "itemId"}, {"inForm": true, "inTable": true, "columnName": "user_id", "columnAlias": "userId"}, {"inForm": true, "inTable": true, "columnName": "action_type", "columnAlias": "actionType"}, {"inForm": true, "inTable": true, "columnName": "action_time", "columnAlias": "actionTime"}, {"inForm": true, "inTable": true, "columnName": "dt", "columnAlias": "dt"}], "tableId": "48098d6f799847ddaf33fc436c42d1a7", "refModel": "1=1", "syncMode": true, "mainTable": true, "tableName": "t_ods_user_action_log", "refColumns": null, "schemaName": "homePage", "tableAliasName": "tOdsUserActionLog"}]';
+END;
+CREATE OR REPLACE PACKAGE BODY "homePage"."pkg_t_ods_user_action_log" AS
+
+	/**
+	* @Description 保存主子表表单数据 (已发布RESTful:/homePage/t_ods_user_action_log/add)
+	* @param jsonData JSONB 结构化的表单数据对象,格式为：{"param1": "value1","param2": "value2"} 如想要取某个值，可以使用jsonData->>'param1'
+	* @Return JSONB 返回包含主表id的结构化数据
+	*/
+	FUNCTION add(jsonData jsonb) RETURN JSONB AS
+	DECLARE
+		--生成随机主表id
+		v_id varchar := lower(sys_guid());
+		v_module_code varchar;
+		v_child_data jsonb;
+		v_error_data jsonb;
+	BEGIN
+		v_module_code := COALESCE(trim(jsonData ->> 'moduleCode'), kesplus_platform.session('serviceCode'));
+
+		--设置默认字段的值
+		jsonData := jsonData || jsonb_build_object('id',v_id,'moduleCode',v_module_code);
+
+		--对主表表单数据进行校验,包括业务表字段的非空和字段长度
+		call kesplus_platform.crud.check_columns('homePage','t_ods_user_action_log',jsonData,ALIAS_DEFINITION);
+
+		--保存主表数据
+		INSERT INTO homePage.t_ods_user_action_log(				"id", 
+			"module_code", 
+			"item_id", 
+			"user_id", 
+			"action_type", 
+			"action_time", 
+			"dt", 
+			"dept_id")VALUES(				trim(jsonData->>'id')  , 
+			COALESCE(jsonData->>'moduleCode', kesplus_platform.session('moduleCode'), kesplus_platform.session('serviceCode')), 
+			trim(jsonData->>'itemId')  , 
+			trim(jsonData->>'userId')  , 
+			trim(jsonData->>'actionType')  , 
+			trim(jsonData->>'actionTime')::datetime , 
+			trim(jsonData->>'dt')::date , 
+			COALESCE(kesplus_platform.USER('deptId'), trim(jsonData->>'deptId')));
+
+
+		--调用工作流处理逻辑
+		--CALL "kesplus_workflow"."pkg_kesplus_process_api".execute_process(jsonData,'homePage.pkg_t_ods_user_action_log.workflowCallback');
+
+		--返回主子表结构化数据
+		RETURN get_by_id(v_id);
+		EXCEPTION
+			WHEN OTHERS THEN
+		 		v_error_data :=kesplus_platform.EXCEPTION.errdata(SQLSTATE);
+				kesplus_platform.business_exception(v_error_data->>'code',v_error_data->>'msg');
+	END add;
+
+
+	/**
+	* @Description 更新主子表数据 (已发布RESTful:/homePage/t_ods_user_action_log/update)
+	* @param jsonData JSONB 结构化的表单数据对象 格式为：{"param1": "value1","param2": "value2"} 如想要取某个值，可以使用jsonData->>'param1'
+	* @Return JSONB 返回包含主表id的结构化数据
+	*/
+	FUNCTION update(jsonData jsonb) RETURN JSONB AS
+	DECLARE
+		v_child_data jsonb;
+		v_exist_child_ids TEXT[];
+		v_exist_child_id TEXT;
+		v_error_data jsonb;
+	BEGIN
+
+		--对主表表单数据进行校验,包括业务表字段的非空和字段长度
+		call kesplus_platform.crud.check_columns('homePage','t_ods_user_action_log',jsonData,ALIAS_DEFINITION);
+
+		--更新主表数据,若表中含有更新人id和更新时间字段,则自动更新
+		UPDATE
+            homePage.t_ods_user_action_log
+        SET
+			item_id = trim(jsonData->>'itemId')  , 			user_id = trim(jsonData->>'userId')  , 			action_type = trim(jsonData->>'actionType')  , 			action_time = trim(jsonData->>'actionTime')::datetime , 			dt = trim(jsonData->>'dt')::date 
+        WHERE
+            id = trim(jsonData->>'id');
+
+		--调用工作流处理逻辑
+		--call "kesplus_workflow"."pkg_kesplus_process_api".execute_process(jsonData::jsonb,'homePage.pkg_t_ods_user_action_log.workflowCallback');
+
+		--返回主子表结构化数据
+		RETURN get_by_id(jsonData->>'id');
+		EXCEPTION
+			WHEN OTHERS THEN
+		 		v_error_data :=kesplus_platform.EXCEPTION.errdata(SQLSTATE);
+				kesplus_platform.business_exception(v_error_data->>'code',v_error_data->>'msg');
+	END update;
+
+	/**
+	* @Description 删除（支持批量删除） (已发布RESTful:/homePage/t_ods_user_action_log/del)
+	* @param ids 主键，多个id使用逗号分隔
+	* @Return
+	*/
+	PROCEDURE del(ids varchar) AS
+	DECLARE
+		v_id varchar;
+		v_data jsonb;
+		v_error_data jsonb;
+		v_execute_delete_sql text;
+	BEGIN
+		IF trim(ids) IS NULL THEN
+			RAISE EXCEPTION '请选择删除数据!';
+		END IF;
+		
+
+		--删除主表数据
+		DELETE FROM homePage.t_ods_user_action_log WHERE id IN (select regexp_split_to_table(ids,','));
+		EXCEPTION
+			WHEN OTHERS THEN
+		 		v_error_data :=kesplus_platform.EXCEPTION.errdata(SQLSTATE);
+				kesplus_platform.business_exception(v_error_data->>'code',v_error_data->>'msg');
+	END del;
+
+	/**
+	* @Description 根据主键查询详情 (已发布RESTful:/homePage/t_ods_user_action_log/detail)
+	* @param id_ 主键
+	* @Return json
+	*/
+	FUNCTION get_by_id(id varchar) RETURNS JSONB AS
+	DECLARE
+		v_result_json jsonb;
+		v_execute_get_query_sql text;
+	BEGIN
+		IF trim(id) IS NULL THEN
+			RAISE EXCEPTION 'id不能为空';
+		END IF;
+
+		--查询语句,其中查询条件和排序规则使用占位符
+		v_execute_get_query_sql :='
+            SELECT t1.* 
+            /*查询主表数据*/
+            from (
+                SELECT 					ROWNUM AS "rn",
+					t1.id as id,					t1.item_id as itemId,					t1.user_id as userId,					t1.action_type as actionType,					t1.action_time as actionTime,					t1.dt as dt 
+				FROM homePage.t_ods_user_action_log t1
+				%s
+            ) as t1 
+            %s
+        ';
+
+		--进行详细查询，结果为json对象形式
+		EXECUTE kesplus_platform.json.object_sql(format(v_execute_get_query_sql,format('where "t1"."id" = %L',id),'')) INTO v_result_json;
+
+		RETURN v_result_json;
+
+		EXCEPTION
+			WHEN NO_DATA_FOUND THEN
+				RETURN NULL;
+	END get_by_id;
+
+	/**
+	* @Description 列表查询  (已发布RESTful:/homePage/t_ods_user_action_log/list)
+	* @param jsonData json信息查询条件
+	* @Return json
+	*/
+	FUNCTION list(jsonData jsonb) RETURNS JSONB AS
+	DECLARE
+		v_condition_sql text;
+		v_orderby_sql text;
+		v_result_json jsonb;
+		v_error_data jsonb;
+		v_execute_list_query_sql text;
+	BEGIN
+		--构建查询条件
+		v_condition_sql := 'where '|| kesplus_platform.search_model.getConditionSql(jsonData, CONDITIONS);
+
+		--构建排序规则
+		v_orderby_sql := "kesplus_platform"."utils".get_order_by_sql(jsonData ->> 'orderColumns');
+
+		--查询语句，其中查询条件和排序规则使用占位符
+		v_execute_list_query_sql :='
+            SELECT t1.* 
+            /*查询主表数据*/
+            from (
+                SELECT 					ROWNUM AS "rn",
+					t1.id as id,					t1.item_id as itemId,					t1.user_id as userId,					t1.action_type as actionType,					t1.action_time as actionTime,					t1.dt as dt 
+				FROM homePage.t_ods_user_action_log t1
+				%s
+            ) as t1 
+            %s
+        ';
+
+		--进行列表查询，结果为json数组形式
+		EXECUTE kesplus_platform.json.array_sql(format(v_execute_list_query_sql,v_condition_sql,nvl(v_orderby_sql,' '))) INTO v_result_json;
+
+		RETURN v_result_json;
+		EXCEPTION
+			WHEN OTHERS THEN
+		 		v_error_data :=kesplus_platform.EXCEPTION.errdata(SQLSTATE);
+				kesplus_platform.business_exception(v_error_data->>'code',v_error_data->>'msg');
+	END list;
+
+
+	/**
+	* @Description 分页查询 (已发布RESTful:/homePage/t_ods_user_action_log/page)
+	* @param jsonData json信息查询条件
+	* @Return json
+	*/
+	FUNCTION page(jsonData jsonb) RETURNS JSONB AS
+	DECLARE
+		v_condition_sql varchar;
+		v_orderby_sql text;
+		v_result_json jsonb;
+		v_error_data jsonb;
+		v_execute_count_query_sql text;
+		v_execute_page_query_sql text;
+	BEGIN
+		IF jsonData IS NULL THEN
+			RAISE EXCEPTION '请输入数据';
+		END IF;
+
+		--构建查询条件
+		v_condition_sql := 'where '|| kesplus_platform.search_model.getConditionSql(jsonData, CONDITIONS);
+
+		--构建排序规则
+		v_orderby_sql := "kesplus_platform"."utils".get_order_by_sql(jsonData ->> 'orderColumns');
+
+		--数量统计查询语句,主子表为1=1关系,则只统计主表数量即可
+		v_execute_count_query_sql :='
+            SELECT count(*)
+            from (
+                SELECT 					ROWNUM AS "rn",
+					t1.id as id,					t1.item_id as itemId,					t1.user_id as userId,					t1.action_type as actionType,					t1.action_time as actionTime,					t1.dt as dt 
+				FROM homePage.t_ods_user_action_log t1
+				%s
+            )
+        ';
+
+		--查询语句,其中查询条件和排序规则使用占位符
+		v_execute_page_query_sql :='
+            SELECT t1.* 
+            /*查询主表数据*/
+            from (
+                SELECT 					ROWNUM AS "rn",
+					t1.id as id,					t1.item_id as itemId,					t1.user_id as userId,					t1.action_type as actionType,					t1.action_time as actionTime,					t1.dt as dt 
+				FROM homePage.t_ods_user_action_log t1
+				%s
+            ) as t1 
+            %s
+        ';
+
+		--进行分页查询
+		SELECT kesplus_platform.page.page(jsonb_build_object('countSql',format(v_execute_count_query_sql,v_condition_sql),'querySql',format(v_execute_page_query_sql,v_condition_sql,nvl(v_orderby_sql,' ')  || ' limit $1 offset $2')),(jsonData ->> 'pageIndex'),(jsonData ->> 'pageSize')) INTO v_result_json;
+
+		RETURN v_result_json;
+		EXCEPTION
+			WHEN OTHERS THEN
+		 		v_error_data :=kesplus_platform.EXCEPTION.errdata(SQLSTATE);
+				kesplus_platform.business_exception(v_error_data->>'code',v_error_data->>'msg');
+	END page;
+
+
+
+	/**
+	* @Description 工作流表单回调存储过程实现
+	* @param flowContent 流程上下文信息
+	*/
+	PROCEDURE workflowCallback(flowContent JSONB) AS
+	DECLARE
+		v_business_id varchar;
+		v_process_instance_id varchar;
+		v_process_status varchar;
+	BEGIN
+		/*表单id*/
+		v_business_id := flowContent ->>'business_id';
+		/*流程实例id*/
+		v_process_instance_id := flowContent ->>'process_instance_id';
+		v_process_status := flowContent ->>'process_status';
+
+		/*流程启动后*/
+		IF v_process_status = 'start' THEN
+			/*表单更新操作*/
+			/*示例如下，请根据实际业务需求进行调整*/
+			/*
+			update "t_ods_user_action_log" set status=2,process_id=v_process_instance_id where id= v_business_id;
+			*/
+		END IF;
+
+		/*流程完成后*/
+		IF v_process_status = 'end' THEN
+			/*表单更新操作*/
+			/*示例如下，请根据实际业务需求进行调整*/
+			/*
+			update "t_ods_user_action_log" set status=4 where id= v_business_id;
+			*/
+		END IF;
+
+		/*流程撤回后*/
+		IF v_process_status = 'cancel' THEN
+			/*表单更新操作*/
+			/*示例如下，请根据实际业务需求进行调整*/
+			/*
+			update "t_ods_user_action_log" set status=5,process_id=null where id= v_business_id;
+			*/
+		END IF;
+
+	END workflowCallback;
+
+
+	
+END;

@@ -1,0 +1,2 @@
+-- kingbase-language-server:disable validation
+CALL "homePage"."pkg_t_ods_user_action_log".del(#{ids})

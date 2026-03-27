@@ -1,0 +1,1 @@
+SELECT "decision"."pkg_decision"."fn_product_insight"();

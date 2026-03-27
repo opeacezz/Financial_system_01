@@ -1,0 +1,1 @@
+SELECT "decision"."pkg_decision"."fn_behavior_insight"(TO_DATE(:startDate,'YYYY-MM-DD'),TO_DATE(:endDate,'YYYY-MM-DD'));

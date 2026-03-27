@@ -1,0 +1,2 @@
+-- kingbase-language-server:disable validation
+SELECT "homePage"."pkg_t_ods_user_action_log".page(#{jsonData})

@@ -1,0 +1,32 @@
+create or replace function "homePage"."t_ods_user_action_log_business_log_processing"(jsonData json) return JSON as
+/**
+ * @Description 日志数据转换
+ *   1.jsonData为表单提交json对象
+ *   2.类型label_value(name,value)自定义增加日志表单显示字段，name:表单label名称，value:显示值。(适用于表中没有相关字段)
+ * @Param jsonData
+ * @Return JSON
+ */
+declare
+  v_result JSONB;
+  --v_type_val jsonb := jsonb_build_object('1','类型1','2','类型2'); --示例转换数据
+begin
+  /**
+  *示例 json内容自定义修改
+  select row_to_json(t) into v_result FROM (
+    select t1.*,
+          label_value('类型',v_type_val ->> "type") as "typeName"  --新增typeName自定义显示字段
+    from jsonb_to_record(jsonData) as
+    t1 (
+      "id" varchar,
+      "type" varchar,
+      "name" varchar,
+      "module_code" varchar
+    )
+    --自定义关联其他表
+    --left join table1 on ....
+  ) t;
+   */
+  --示例 删除不需显示的字段
+  --v_result := v_result - ARRAY['id','create_by','update_by','update_time','process_id','module_code','dept_id'];
+  return v_result;
+end;
