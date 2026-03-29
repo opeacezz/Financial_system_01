@@ -1,0 +1,1 @@
+SELECT "userBehaviorRecommendation"."pkg_recommend"."fn_similar_items"(#{itemId}, #{topK});

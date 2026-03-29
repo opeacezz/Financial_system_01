@@ -1,0 +1,1 @@
+SELECT "salesForecast"."pkg_forecast"."fn_forecast_by_product"(#{startDate}, #{endDate}, #{topN});

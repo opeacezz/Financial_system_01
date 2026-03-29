@@ -1,0 +1,1 @@
+SELECT "rfmAnalysis"."pkg_rfm"."fn_rfm_customer_detail"(#{customerId}, #{referenceDate});

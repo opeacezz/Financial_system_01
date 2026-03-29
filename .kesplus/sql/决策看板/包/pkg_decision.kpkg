@@ -528,7 +528,7 @@ CREATE OR REPLACE PACKAGE BODY "decision"."pkg_decision" AS
             SELECT
                 EXTRACT(HOUR FROM action_time)::INT AS hour_bucket,
                 COUNT(*) AS action_cnt
-            FROM "dataStore"."t_behavior_log"
+            FROM "test"
             WHERE data_date BETWEEN pStartDate AND pEndDate
               AND EXTRACT(HOUR FROM action_time) BETWEEN 0 AND 23
             GROUP BY EXTRACT(HOUR FROM action_time)

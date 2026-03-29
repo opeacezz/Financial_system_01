@@ -1,0 +1,1 @@
+SELECT "userBehaviorRecommendation"."pkg_recommend"."fn_behavior_trend"(#{startDate}, #{endDate});

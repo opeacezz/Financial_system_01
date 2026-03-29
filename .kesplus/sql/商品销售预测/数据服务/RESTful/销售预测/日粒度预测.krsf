@@ -1,0 +1,1 @@
+SELECT "salesForecast"."pkg_forecast"."fn_daily_forecast"(#{startDate}, #{endDate}, #{productId}, #{category});

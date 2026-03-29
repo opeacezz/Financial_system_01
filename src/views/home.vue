@@ -67,5 +67,22 @@ const {
   behaviorInsight,
   modelInsight,
   systemStatus,
+  fetchOverview,
+  fetchProductInsight,
+  fetchReviewInsight,
+  fetchBehaviorInsight,
+  fetchModelInsight,
+  fetchSystemStatus,
 } = useDashboardState();
+
+// 页面挂载时自动拉取真实数据
+import { onMounted } from "vue";
+onMounted(() => {
+  fetchOverview();
+  fetchProductInsight();
+  fetchReviewInsight();
+  fetchBehaviorInsight();
+  fetchModelInsight();
+  fetchSystemStatus();
+});
 </script>

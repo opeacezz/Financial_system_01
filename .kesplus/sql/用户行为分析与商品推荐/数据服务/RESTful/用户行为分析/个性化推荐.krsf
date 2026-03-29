@@ -1,0 +1,1 @@
+SELECT "userBehaviorRecommendation"."pkg_recommend"."fn_personal_recommend"(#{userId}, #{category}, #{topK});
