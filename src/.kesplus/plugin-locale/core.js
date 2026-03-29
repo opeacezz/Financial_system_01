@@ -1,0 +1,100 @@
+// 注入 i18n 上下文
+// 动态变更 local
+// 其他组件能拿到 t 函数
+// local 变更后，能通知到其他函数
+// locales目录下以语言简称为子文件下存放配置信息
+// 其他插件可以运行时修改配置
+// 所有插件使用一个语言和配置
+import { isRef, unref } from 'vue';
+import { createI18n, useI18n } from 'vue-i18n';
+import locales from './locales'
+
+
+const defaultOptions = {
+  "locale": "zh-CN",
+  "fallbackLocale": "zh-CN",
+  "legacy": false
+};
+
+const BASE_NAVIGATOR = true;
+
+const getDefaultLocale = () => {
+    const kes_locale = window.localStorage.getItem("kes_locale");
+    if (kes_locale) {
+        return {
+            locale: kes_locale,
+            fallbackLocale: kes_locale,
+        };
+    }
+    if (BASE_NAVIGATOR) {
+        return {
+            locale: 'zh-CN',
+            fallbackLocale: 'zh-CN',
+        };
+    }
+    return {
+        locale: 'zh-CN',
+        fallbackLocale: 'zh-CN',
+    };
+};
+
+const messages = {};
+if (Array.isArray(locales)) {
+    locales.forEach((item) => {
+        messages[item.locale] = item.message;
+    });
+}
+
+const i18n = createI18n({
+    ...defaultOptions,
+    ...getDefaultLocale(),
+    messages,
+});
+
+window.localStorage.setItem("kes_locale", unref(i18n.global.locale));
+const setLocale = ({ locale }) => {
+    if (isRef(i18n.global.locale)) {
+        i18n.global.locale.value = locale;
+    } else {
+        i18n.global.locale = locale;
+    }
+    window.localStorage.setItem("kes_locale", locale);
+};
+
+const getLocale = () => {
+    return unref(i18n.global.locale)
+}
+
+const addLocale = ({ locale, messages }) => {
+    messages[locale] = messages;
+    if (isRef(i18n.global.messages)) {
+        i18n.global.messages.value[locale] = messages;
+    } else {
+        i18n.global.messages[locale] = messages;
+    }
+};
+
+const getAllLocales = () => {
+    return Object.keys(
+        unref(i18n.global.messages)
+    ).sort();
+};
+
+const install = (app) => {
+    app.use(i18n);
+};
+
+const t = (key) => {
+    return i18n.global.t(key)
+}
+
+const locale = {
+    setLocale,
+    getLocale,
+    addLocale,
+    getAllLocales,
+    messages,
+    t
+};
+
+export { useI18n, locale, install, i18n };

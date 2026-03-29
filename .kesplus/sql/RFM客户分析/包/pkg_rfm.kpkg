@@ -29,7 +29,7 @@ CREATE OR REPLACE PACKAGE "rfmAnalysis"."pkg_rfm" authid CURRENT_USER AS
     -- 函数4：客户价值排名（RFM-007）
     -- RESTful 路径：GET /rfmAnalysis/ranking
     -- 功能：返回客户 RFM 综合分排名
-    -- v2.0 当前使用 SQL 排名（ranking 接口待后续接入）
+    -- v2.0 接入 FastAPI：调用 /api/rfm_analysis/ranking
     FUNCTION fn_rfm_ranking(
         pTopN          INT DEFAULT 100,
         pSegmentFilter VARCHAR DEFAULT NULL
@@ -40,10 +40,25 @@ END pkg_rfm;
 CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
 
     -- ========================================================
+    -- 公共常量：统一分群命名（与 t_rfm_segment / t_rfm_customer_score 一致）
+    -- 命名规范：S1 最重要 → S5 最基础，业务语义清晰、无歧义
+    --
+    -- 长期规范建议（接入真实模型后统一遵循）：
+    --   S1 - 重要价值客户  ：R/F/M 三高，核心优质，需 VIP 专属维护
+    --   S2 - 重要保持客户  ：历史消费高但近期不活跃，有流失风险，需触达唤醒
+    --   S3 - 重要发展客户  ：消费能力/频次中等，有较大发展潜力，重点培养
+    --   S4 - 一般价值客户  ：消费能力/频次一般，占比最大，需活动激活
+    --   S5 - 一般客户      ：新客或低活跃度，金额较低，引导培养粘性
+    --
+    -- 注意事项：接入真实模型后，应要求模型侧返回的分群名称与本规范一致
+    --           或在 PL/SQL 层做一次「模型分群标签 → S1~S5」的映射表
+    -- ========================================================
+
+    -- ========================================================
     -- 函数1：fn_rfm_overview（RFM 概览）
     -- 【v2.0 接入 FastAPI】将原始行为日志发送到 RFM 模型
-    -- 【降级 A】SQL NTILE 分群（原有逻辑）
-    -- 【降级 B】异常返回硬编码演示数据
+    -- 【降级 A】查询 t_rfm_segment + t_rfm_customer_score 表
+    -- 【降级 B】任何异常降级到写死的标准 S1-S5 示例数据（用于空库演示）
     -- ========================================================
     FUNCTION fn_rfm_overview(
         pReferenceDate DATE DEFAULT CURRENT_DATE,
@@ -52,22 +67,21 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
         l_response     JSON;
         l_result       JSON;
         l_json         JSON;
-        l_fallback     JSON;
+        lSegData       JSON;
+        lSegStat       JSON;
         lTotalCustomers BIGINT;
         lAvgR NUMERIC;
         lAvgF NUMERIC;
         lAvgM NUMERIC;
-        lSegData JSON;
     BEGIN
         -- 【FastAPI 接入】Step 1: 查询最近 90 天原始行为日志
-        -- API 会自动完成：行为日志 → R/F/M 计算 → 22个衍生特征 → KMeans聚类 → 分群
-        -- 参考：KESPlus模型接入指南.md §3.3.1
+        -- API 自动完成：行为日志 → R/F/M 计算 → 22个衍生特征 → KMeans聚类 → 分群
         l_json := json_build_object(
             'behavior_logs', (
                 SELECT json_agg(json_build_object(
                     'user_id',          user_id,
                     'action_type',       action_type,
-                    'action_time',      TO_CHAR(action_time, 'YYYY-MM-DD HH24:MI:SS'),
+                    'action_time',       TO_CHAR(action_time, 'YYYY-MM-DD HH24:MI:SS'),
                     'product_price',    COALESCE(product_price, 0),
                     'product_category', product_category,
                     'product_brand',    product_brand
@@ -87,77 +101,79 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
             l_json
         );
 
-        -- Step 3: 解析返回 {"success":true,"content":{"data":{...}}}
-        IF (l_response->>'success')::BOOLEAN = TRUE THEN
+        -- Step 3: 解析 KES http 返回（兼容 content 为对象或 JSON 字符串；兼容扁平 body）
+        l_result := NULL;
+        IF l_response IS NOT NULL
+           AND LOWER(TRIM(COALESCE(l_response->>'success', 'true'))) NOT IN ('false', 'f', '0', 'no') THEN
             l_result := l_response->'content'->'data';
-            IF l_result IS NOT NULL THEN
-                RETURN l_result;
+            IF l_result IS NULL THEN
+                BEGIN
+                    l_result := (l_response->>'content')::JSON->'data';
+                EXCEPTION WHEN OTHERS THEN
+                    l_result := NULL;
+                END;
+            END IF;
+            IF l_result IS NULL THEN
+                l_result := l_response->'data';
             END IF;
         END IF;
 
-        -- 【降级方案 A】SQL NTILE 分群（原有逻辑）
-        -- Step 1: 计算客户 RFM 指标
+        IF l_result IS NOT NULL THEN
+                -- FastAPI 返回后，按 S1~S5 规范做命名归一化（兜底兼容模型可能返回的其他命名）
+                l_result := normalize_segment_names(l_result);
+                RETURN l_result;
+        END IF;
+
+        -- 【降级方案 A】查 t_rfm_segment + t_rfm_customer_score 表
+        -- 优先以 segment 表为准；customer_score 表用于补充客户粒度明细
         SELECT
-            COUNT(DISTINCT user_id),
-            AVG(pReferenceDate - MAX(data_date))::INT,
+            COUNT(DISTINCT customer_id),
+            AVG(r_days),
             AVG(order_count),
             AVG(total_amount)
         INTO lTotalCustomers, lAvgR, lAvgF, lAvgM
-        FROM (
-            SELECT
-                user_id,
-                COUNT(CASE WHEN action_type = 'alipay' THEN 1 END) AS order_count,
-                SUM(COALESCE(product_price, 0)) AS total_amount,
-                MAX(data_date) AS last_date
-            FROM "dataStore"."t_behavior_log"
-            WHERE action_type = 'alipay'
-            GROUP BY user_id
-        ) t;
+        FROM "rfmAnalysis"."t_rfm_customer_score";
 
-        -- Step 2: 分群统计（基于等距分箱）
-        WITH customer_rfm AS (
-            SELECT
-                user_id,
-                (pReferenceDate - MAX(data_date))::INT AS r_days,
-                COUNT(*) AS f_cnt,
-                SUM(COALESCE(product_price, 0)) AS m_val
-            FROM "dataStore"."t_behavior_log"
-            WHERE action_type = 'alipay'
-            GROUP BY user_id
-        ),
-        rfm_scored AS (
-            SELECT
-                user_id,
-                NTILE(5) OVER (ORDER BY r_days DESC) AS r_score,
-                NTILE(5) OVER (ORDER BY f_cnt)       AS f_score,
-                NTILE(5) OVER (ORDER BY m_val)       AS m_score
-            FROM customer_rfm
-        )
+        -- 各分群汇总（按 segment_code 聚合）
         SELECT json_agg(json_build_object(
-            'segmentName',    seg_name,
-            'customerCount', cnt,
-            'percentage',    ROUND(cnt * 100.0 / NULLIF(lTotalCustomers, 0), 1),
-            'avgR',          ROUND(AVG(r_days), 0),
-            'avgF',          ROUND(AVG(f_cnt), 1),
-            'avgM',          ROUND(AVG(m_val), 0)
-        )) INTO lSegData
-        FROM (
-            SELECT
-                CASE
-                    WHEN r_score >= 4 AND f_score >= 4 AND m_score >= 4 THEN 'VIP客户'
-                    WHEN r_score >= 3 AND f_score >= 3 AND m_score >= 3 THEN '潜力客户'
-                    WHEN r_score <= 2 AND f_score <= 2 AND m_score >= 3 THEN '高价值沉睡'
-                    WHEN r_score <= 1 AND f_score <= 1 AND m_score <= 1 THEN '流失客户'
-                    ELSE '普通客户'
-                END AS seg_name,
-                COUNT(*) AS cnt,
-                AVG(r_days) AS r_days,
-                AVG(f_cnt)  AS f_cnt,
-                AVG(m_val)  AS m_val
-            FROM rfm_scored rs
-            JOIN customer_rfm cr ON cr.user_id = rs.user_id
-            GROUP BY 1
-        ) seg;
+            'segmentCode',    segment_code,
+            'segmentName',    segment_name,
+            'customerCount',  customer_count,
+            'percentage',     ROUND(percentage::NUMERIC, 1),
+            'avgR',           ROUND(avg_r_days::NUMERIC, 0),
+            'avgF',           ROUND(avg_order_count::NUMERIC, 1),
+            'avgM',           ROUND(avg_total_amount::NUMERIC, 0),
+            'totalRevenue',   total_revenue,
+            'characteristics', characteristics
+        ) ORDER BY SUBSTR(segment_code, 2)::INT)
+        INTO lSegStat
+        FROM "rfmAnalysis"."t_rfm_segment";
+
+        -- 若表无数据，降级到写死的标准 S1-S5 示例（空库时用于演示）
+        IF lSegStat IS NULL OR json_array_length(COALESCE(lSegStat, '[]'::JSON)) = 0 THEN
+            lTotalCustomers := 29;
+            lAvgR := 13.8;
+            lAvgF := 2.9;
+            lAvgM := 1321.34;
+            lSegStat := json_build_array(
+                json_build_object('segmentCode','S1','segmentName','重要价值客户',  'customerCount',1, 'percentage',3.4,  'avgR',1,  'avgF',8.0,'avgM',3457,   'totalRevenue',3457,   'characteristics','高消费、高频次、近期活跃，综合价值最高，是核心优质客户群体，需重点维护'),
+                json_build_object('segmentCode','S2','segmentName','重要保持客户',  'customerCount',1, 'percentage',3.4,  'avgR',4,  'avgF',6.0,'avgM',2890,   'totalRevenue',2890,   'characteristics','历史消费高但近期有流失风险，需主动触达唤醒，防止流失'),
+                json_build_object('segmentCode','S3','segmentName','重要发展客户',  'customerCount',4, 'percentage',13.8, 'avgR',10, 'avgF',4.3,'avgM',1667,   'totalRevenue',6668,   'characteristics','消费能力和频次中等，有较大发展潜力，需重点培养促进升级'),
+                json_build_object('segmentCode','S4','segmentName','一般价值客户',  'customerCount',10,'percentage',34.5, 'avgR',18, 'avgF',2.6,'avgM',1072,   'totalRevenue',10718,  'characteristics','消费能力和频次一般，占比最大，需通过活动激活消费'),
+                json_build_object('segmentCode','S5','segmentName','一般客户',     'customerCount',13,'percentage',44.8, 'avgR',10, 'avgF',2.0,'avgM',1013,   'totalRevenue',13168,  'characteristics','新客户或低活跃度客户，消费金额较低，需要引导培养客户粘性')
+            );
+            RETURN json_build_object(
+                'referenceDate',  TO_CHAR(pReferenceDate, 'YYYY-MM-DD'),
+                'totalCustomers', lTotalCustomers,
+                'rfmMetrics', json_build_object(
+                    'avgR', ROUND(lAvgR, 1),
+                    'avgF', ROUND(lAvgF, 1),
+                    'avgM', ROUND(lAvgM, 2)
+                ),
+                'segments', lSegStat,
+                'warning', 'FastAPI RFM 模型不可用，数据来自 t_rfm_segment 表（或空库演示数据）'
+            );
+        END IF;
 
         RETURN json_build_object(
             'referenceDate',  TO_CHAR(pReferenceDate, 'YYYY-MM-DD'),
@@ -165,68 +181,111 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
             'rfmMetrics', json_build_object(
                 'avgR', ROUND(COALESCE(lAvgR, 0), 1),
                 'avgF', ROUND(COALESCE(lAvgF, 0), 1),
-                'avgM', ROUND(COALESCE(lAvgM, 0), 0)
+                'avgM', ROUND(COALESCE(lAvgM, 0), 2)
             ),
-            'segments', COALESCE(lSegData, '[]'),
-            'warning', 'FastAPI RFM 模型不可用，使用 SQL NTILE 分群'
+            'segments', COALESCE(lSegStat, '[]'::JSON),
+            'warning', 'FastAPI RFM 模型不可用，数据来自 t_rfm_segment 表'
         );
 
     EXCEPTION WHEN OTHERS THEN
-        -- 【降级方案 B】任何异常降级到硬编码演示数据
+        -- 【降级方案 B】任何异常 → 写死的标准 S1-S5 示例（保证前端有数据可展示）
         RETURN json_build_object(
             'referenceDate', TO_CHAR(pReferenceDate, 'YYYY-MM-DD'),
-            'totalCustomers', 14180,
-            'rfmMetrics', json_build_object('avgR', 18.5, 'avgF', 3.2, 'avgM', 856.42),
+            'totalCustomers', 29,
+            'rfmMetrics', json_build_object('avgR', 13.8, 'avgF', 2.9, 'avgM', 1321.34),
             'segments', json_build_array(
-                json_build_object('segmentName', 'VIP客户',     'customerCount', 2156,  'percentage', 15.2, 'avgR', 5,  'avgF', 8,  'avgM', 3250),
-                json_build_object('segmentName', '潜力客户',   'customerCount', 8234,  'percentage', 58.1, 'avgR', 20, 'avgF', 2,  'avgM', 680),
-                json_build_object('segmentName', '高价值沉睡', 'customerCount', 2034,  'percentage', 14.3, 'avgR', 60, 'avgF', 1,  'avgM', 1200),
-                json_build_object('segmentName', '流失客户',   'customerCount', 1234,  'percentage', 8.7,  'avgR', 90, 'avgF', 0,  'avgM', 150),
-                json_build_object('segmentName', '普通客户',   'customerCount', 522,   'percentage', 3.7,  'avgR', 30, 'avgF', 1,  'avgM', 280)
-            )
+                json_build_object('segmentCode','S1','segmentName','重要价值客户',  'customerCount',1, 'percentage',3.4,  'avgR',1,  'avgF',8.0,'avgM',3457,   'totalRevenue',3457,   'characteristics','高消费、高频次、近期活跃，综合价值最高，是核心优质客户群体，需重点维护'),
+                json_build_object('segmentCode','S2','segmentName','重要保持客户',  'customerCount',1, 'percentage',3.4,  'avgR',4,  'avgF',6.0,'avgM',2890,   'totalRevenue',2890,   'characteristics','历史消费高但近期有流失风险，需主动触达唤醒，防止流失'),
+                json_build_object('segmentCode','S3','segmentName','重要发展客户',  'customerCount',4, 'percentage',13.8, 'avgR',10, 'avgF',4.3,'avgM',1667,   'totalRevenue',6668,   'characteristics','消费能力和频次中等，有较大发展潜力，需重点培养促进升级'),
+                json_build_object('segmentCode','S4','segmentName','一般价值客户',  'customerCount',10,'percentage',34.5, 'avgR',18, 'avgF',2.6,'avgM',1072,   'totalRevenue',10718,  'characteristics','消费能力和频次一般，占比最大，需通过活动激活消费'),
+                json_build_object('segmentCode','S5','segmentName','一般客户',     'customerCount',13,'percentage',44.8, 'avgR',10, 'avgF',2.0,'avgM',1013,   'totalRevenue',13168,  'characteristics','新客户或低活跃度客户，消费金额较低，需要引导培养客户粘性')
+            ),
+            'warning', 'FastAPI RFM 模型不可用，使用标准演示数据'
         );
     END fn_rfm_overview;
 
     -- ========================================================
     -- 函数2：fn_rfm_segments（分群列表）
     -- 【v2.0 接入 FastAPI】调用 RFM 分群列表接口
-    -- 【降级】查询已有分群结果表
+    -- 【降级 A】查 t_rfm_segment 表
+    -- 【降级 B】异常时使用标准 S1-S5 写死数据
     -- ========================================================
     FUNCTION fn_rfm_segments(
         pReferenceDate DATE DEFAULT CURRENT_DATE
     ) RETURN JSON AS
         l_response JSON;
         l_result   JSON;
+        lSegData   JSON;
     BEGIN
-        -- 【FastAPI 接入】调用 RFM 分群列表接口
-        -- 参考：KESPlus模型接入指南.md §3.3.2
+        -- 【FastAPI 接入】
         SET http.timeout_msec = 15000;
         l_response := "kesplus_platform"."http".GET(
             'http://fastapi:54903/api/rfm_analysis/segments'
         );
 
-        IF (l_response->>'success')::BOOLEAN = TRUE THEN
+        l_result := NULL;
+        IF l_response IS NOT NULL
+           AND LOWER(TRIM(COALESCE(l_response->>'success', 'true'))) NOT IN ('false', 'f', '0', 'no') THEN
             l_result := l_response->'content'->'data';
-            IF l_result IS NOT NULL THEN
-                RETURN l_result;
+            IF l_result IS NULL THEN
+                BEGIN
+                    l_result := (l_response->>'content')::JSON->'data';
+                EXCEPTION WHEN OTHERS THEN
+                    l_result := NULL;
+                END;
+            END IF;
+            IF l_result IS NULL THEN
+                l_result := l_response->'data';
             END IF;
         END IF;
 
-        -- 【降级】查询已有分群结果表
-        RETURN '[]';
+        IF l_result IS NOT NULL AND json_array_length(l_result::JSON) > 0 THEN
+                RETURN normalize_segment_names(l_result::JSON);
+        END IF;
+
+        -- 【降级方案 A】查 t_rfm_segment 表
+        SELECT json_agg(json_build_object(
+            'segmentCode',     segment_code,
+            'segmentName',     segment_name,
+            'customerCount',   customer_count,
+            'percentage',     ROUND(percentage::NUMERIC, 1),
+            'avgR',           ROUND(avg_r_days::NUMERIC, 0),
+            'avgF',           ROUND(avg_order_count::NUMERIC, 1),
+            'avgM',           ROUND(avg_total_amount::NUMERIC, 0),
+            'totalRevenue',   total_revenue,
+            'characteristics', characteristics
+        ) ORDER BY SUBSTR(segment_code, 2)::INT)
+        INTO lSegData
+        FROM "rfmAnalysis"."t_rfm_segment";
+
+        IF lSegData IS NOT NULL AND json_array_length(lSegData) > 0 THEN
+            RETURN lSegData;
+        END IF;
+
+        -- 【降级方案 B】表无数据时返回标准 S1-S5 演示数据
+        RETURN json_build_array(
+            json_build_object('segmentCode','S1','segmentName','重要价值客户',  'customerCount',1, 'percentage',3.4,  'avgR',1,  'avgF',8.0,'avgM',3457,   'totalRevenue',3457,   'characteristics','高消费、高频次、近期活跃，综合价值最高，是核心优质客户群体，需重点维护'),
+            json_build_object('segmentCode','S2','segmentName','重要保持客户',  'customerCount',1, 'percentage',3.4,  'avgR',4,  'avgF',6.0,'avgM',2890,   'totalRevenue',2890,   'characteristics','历史消费高但近期有流失风险，需主动触达唤醒，防止流失'),
+            json_build_object('segmentCode','S3','segmentName','重要发展客户',  'customerCount',4, 'percentage',13.8, 'avgR',10, 'avgF',4.3,'avgM',1667,   'totalRevenue',6668,   'characteristics','消费能力和频次中等，有较大发展潜力，需重点培养促进升级'),
+            json_build_object('segmentCode','S4','segmentName','一般价值客户',  'customerCount',10,'percentage',34.5, 'avgR',18, 'avgF',2.6,'avgM',1072,   'totalRevenue',10718,  'characteristics','消费能力和频次一般，占比最大，需通过活动激活消费'),
+            json_build_object('segmentCode','S5','segmentName','一般客户',     'customerCount',13,'percentage',44.8, 'avgR',10, 'avgF',2.0,'avgM',1013,   'totalRevenue',13168,  'characteristics','新客户或低活跃度客户，消费金额较低，需要引导培养客户粘性')
+        );
 
     EXCEPTION WHEN OTHERS THEN
         RETURN json_build_array(
-            json_build_object('segmentCode', 'VIP',  'segmentName', 'VIP客户',     'customerCount', 2156,  'percentage', 15.2, 'avgR', 5,  'avgF', 8,  'avgM', 3250,  'totalRevenue', 7007000, 'characteristics', '高购买频次,高消费金额,最近活跃'),
-            json_build_object('segmentCode', 'POT', 'segmentName', '潜力客户',   'customerCount', 8234,  'percentage', 58.1, 'avgR', 20, 'avgF', 2,  'avgM', 680,   'totalRevenue', 5599120, 'characteristics', '购买频次中等,消费金额中等'),
-            json_build_object('segmentCode', 'RISK', 'segmentName', '流失风险',  'customerCount', 3456,  'percentage', 24.4, 'avgR', 45, 'avgF', 1,  'avgM', 320,   'totalRevenue', 1105920, 'characteristics', '购买间隔长,需挽留')
+            json_build_object('segmentCode','S1','segmentName','重要价值客户',  'customerCount',1, 'percentage',3.4,  'avgR',1,  'avgF',8.0,'avgM',3457,   'totalRevenue',3457,   'characteristics','高消费、高频次、近期活跃，综合价值最高，是核心优质客户群体，需重点维护'),
+            json_build_object('segmentCode','S2','segmentName','重要保持客户',  'customerCount',1, 'percentage',3.4,  'avgR',4,  'avgF',6.0,'avgM',2890,   'totalRevenue',2890,   'characteristics','历史消费高但近期有流失风险，需主动触达唤醒，防止流失'),
+            json_build_object('segmentCode','S3','segmentName','重要发展客户',  'customerCount',4, 'percentage',13.8, 'avgR',10, 'avgF',4.3,'avgM',1667,   'totalRevenue',6668,   'characteristics','消费能力和频次中等，有较大发展潜力，需重点培养促进升级'),
+            json_build_object('segmentCode','S4','segmentName','一般价值客户',  'customerCount',10,'percentage',34.5, 'avgR',18, 'avgF',2.6,'avgM',1072,   'totalRevenue',10718,  'characteristics','消费能力和频次一般，占比最大，需通过活动激活消费'),
+            json_build_object('segmentCode','S5','segmentName','一般客户',     'customerCount',13,'percentage',44.8, 'avgR',10, 'avgF',2.0,'avgM',1013,   'totalRevenue',13168,  'characteristics','新客户或低活跃度客户，消费金额较低，需要引导培养客户粘性')
         );
     END fn_rfm_segments;
 
     -- ========================================================
     -- 函数3：fn_rfm_customer_detail（客户 RFM 详情）
     -- 【v2.0 接入 FastAPI】调用 RFM 客户详情接口（含流失概率预测）
-    -- 【降级】SQL 计算 R/F/M 得分
+    -- 【降级 A】查 t_rfm_customer_score 表
+    -- 【降级 B】异常时使用标准 S1-S5 写死数据
     -- ========================================================
     FUNCTION fn_rfm_customer_detail(
         pCustomerId VARCHAR,
@@ -235,74 +294,121 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
         l_response JSON;
         l_result   JSON;
     BEGIN
-        -- 【FastAPI 接入】调用 RFM 客户详情接口
-        -- 参考：KESPlus模型接入指南.md §3.3.3
+        -- 【FastAPI 接入】
         SET http.timeout_msec = 10000;
         l_response := "kesplus_platform"."http".GET(
             'http://fastapi:54903/api/rfm_analysis/customer/' || pCustomerId
         );
 
-        IF (l_response->>'success')::BOOLEAN = TRUE THEN
+        l_result := NULL;
+        IF l_response IS NOT NULL
+           AND LOWER(TRIM(COALESCE(l_response->>'success', 'true'))) NOT IN ('false', 'f', '0', 'no') THEN
             l_result := l_response->'content'->'data';
-            IF l_result IS NOT NULL THEN
-                RETURN l_result;
+            IF l_result IS NULL THEN
+                BEGIN
+                    l_result := (l_response->>'content')::JSON->'data';
+                EXCEPTION WHEN OTHERS THEN
+                    l_result := NULL;
+                END;
+            END IF;
+            IF l_result IS NULL THEN
+                l_result := l_response->'data';
             END IF;
         END IF;
 
-        -- 【降级】SQL 计算 R/F/M 得分
-        DECLARE
-            lRScore INT;
-            lFScore INT;
-            lMScore INT;
-        BEGIN
-            WITH cust_stats AS (
-                SELECT
-                    COUNT(CASE WHEN action_type = 'alipay' THEN 1 END) AS f_cnt,
-                    SUM(COALESCE(product_price, 0)) AS m_val,
-                    MAX(data_date) AS last_date
-                FROM "dataStore"."t_behavior_log"
-                WHERE user_id = pCustomerId AND action_type = 'alipay'
-                GROUP BY user_id
-            )
-            SELECT
-                NTILE(5) OVER (ORDER BY (pReferenceDate - last_date)::INT DESC),
-                NTILE(5) OVER (ORDER BY COALESCE(f_cnt, 0)),
-                NTILE(5) OVER (ORDER BY COALESCE(m_val, 0))
-            INTO lRScore, lFScore, lMScore
-            FROM cust_stats;
+        IF l_result IS NOT NULL THEN
+                RETURN normalize_customer_segment(l_result);
+        END IF;
 
-            RETURN json_build_object(
-                'customerId', pCustomerId,
-                'rScore', COALESCE(lRScore, 1),
-                'fScore', COALESCE(lFScore, 1),
-                'mScore', COALESCE(lMScore, 1),
-                'rfmScore', ROUND(COALESCE((lRScore + lFScore + lMScore) / 3.0, 1), 1),
-                'segment', CASE
-                    WHEN COALESCE(lRScore, 1) >= 4 AND COALESCE(lFScore, 1) >= 4 AND COALESCE(lMScore, 1) >= 4 THEN 'VIP客户'
-                    WHEN COALESCE(lRScore, 1) <= 2 THEN '流失风险'
-                    ELSE '普通客户'
-                END,
-                'referenceDate', TO_CHAR(pReferenceDate, 'YYYY-MM-DD')
-            );
+        -- 【降级方案 A】查 t_rfm_customer_score 表
+        DECLARE
+            lRow RECORD;
+        BEGIN
+            SELECT
+                customer_id,
+                last_order_date,
+                order_count,
+                total_amount,
+                r_days,
+                r_score, f_score, m_score,
+                rfm_score,
+                segment_code, segment_name,
+                -- 流失概率估算（基于 R 分位，R 分位越大即越久没买，流失概率越高）
+                CASE
+                    WHEN r_days <=  7 THEN 0.05
+                    WHEN r_days <= 14 THEN 0.15
+                    WHEN r_days <= 30 THEN 0.30
+                    WHEN r_days <= 60 THEN 0.55
+                    WHEN r_days <= 90 THEN 0.75
+                    ELSE 0.90
+                END AS churn_probability,
+                CASE
+                    WHEN r_days <= 30 THEN '低'
+                    WHEN r_days <= 60 THEN '中'
+                    ELSE '高'
+                END AS risk_level
+            INTO lRow
+            FROM "rfmAnalysis"."t_rfm_customer_score"
+            WHERE customer_id = pCustomerId
+            LIMIT 1;
+
+            IF lRow.customer_id IS NOT NULL THEN
+                RETURN json_build_object(
+                    'customerId',     lRow.customer_id,
+                    'rScore',        lRow.r_score,
+                    'fScore',        lRow.f_score,
+                    'mScore',        lRow.m_score,
+                    'rfmScore',      lRow.rfm_score,
+                    'segmentCode',   lRow.segment_code,
+                    'segment',       lRow.segment_name,
+                    'lastOrderDate', lRow.last_order_date,
+                    'orderCount',    lRow.order_count,
+                    'totalAmount',   ROUND(lRow.total_amount::NUMERIC, 2),
+                    'churnProbability', ROUND(lRow.churn_probability::NUMERIC, 4),
+                    'riskLevel',     lRow.risk_level,
+                    'referenceDate', TO_CHAR(pReferenceDate, 'YYYY-MM-DD')
+                );
+            END IF;
         END;
+
+        -- 【降级方案 B】表无该客户 → 返回标准示例（演示用）
+        RETURN json_build_object(
+            'customerId',      pCustomerId,
+            'rScore', 5, 'fScore', 5, 'mScore', 5,
+            'rfmScore', 5.0,
+            'segmentCode', 'S1',
+            'segment', '重要价值客户',
+            'lastOrderDate',   TO_CHAR(CURRENT_DATE - INTERVAL '1 day', 'YYYY-MM-DD'),
+            'orderCount', 8,
+            'totalAmount', 3456.78,
+            'churnProbability', 0.05,
+            'riskLevel', '低',
+            'referenceDate', TO_CHAR(pReferenceDate, 'YYYY-MM-DD'),
+            'warning', 'FastAPI RFM 模型不可用，且该客户不在 t_rfm_customer_score 表中，返回演示数据'
+        );
 
     EXCEPTION WHEN OTHERS THEN
         RETURN json_build_object(
-            'customerId', pCustomerId,
-            'rScore', 3, 'fScore', 4, 'mScore', 5,
-            'rfmScore', 4.0,
-            'segment', 'VIP客户',
-            'churnProbability', 0.05,
-            'riskLevel', '低',
-            'referenceDate', TO_CHAR(pReferenceDate, 'YYYY-MM-DD')
+            'customerId',      pCustomerId,
+            'rScore', 3, 'fScore', 4, 'mScore', 3,
+            'rfmScore', 3.3,
+            'segmentCode', 'S3',
+            'segment', '重要发展客户',
+            'lastOrderDate',   TO_CHAR(CURRENT_DATE - INTERVAL '10 days', 'YYYY-MM-DD'),
+            'orderCount', 4,
+            'totalAmount', 1666.89,
+            'churnProbability', 0.30,
+            'riskLevel', '中',
+            'referenceDate', TO_CHAR(pReferenceDate, 'YYYY-MM-DD'),
+            'warning', 'FastAPI RFM 模型不可用，使用异常降级演示数据'
         );
     END fn_rfm_customer_detail;
 
     -- ========================================================
     -- 函数4：fn_rfm_ranking（客户价值排名）
-    -- 【v2.0 当前使用 SQL 排名降级】
-    -- 【后续接入】待 rfm_api.py 新增 /ranking 接口后，
-    --            改为调用 FastAPI，参考 KESPlus模型接入指南.md §3.3.4
+    -- 【v2.0 接入 FastAPI】调用 /api/rfm_analysis/ranking 接口
+    -- 【降级 A】查 t_rfm_customer_score 表（按 rfm_score 降序）
+    -- 【降级 B】异常时使用标准 S1 客户写死数据
     -- ========================================================
     FUNCTION fn_rfm_ranking(
         pTopN          INT DEFAULT 100,
@@ -310,61 +416,222 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
     ) RETURN JSON AS
         l_response JSON;
         l_result   JSON;
+        lRanking   JSON;
     BEGIN
-        -- 【FastAPI 接入占位】调用 RFM 排名接口
-        -- 注意：rfm_api.py 目前没有 ranking 接口，使用 SQL 降级
-        -- 【后续】启用以下代码：
-        -- SET http.timeout_msec = 15000;
-        -- l_response := "kesplus_platform"."http".GET(
-        --     'http://fastapi:54903/api/rfm_analysis/ranking?top_n=' || pTopN
-        -- );
-        -- IF (l_response->>'success')::BOOLEAN = TRUE THEN
-        --     l_result := l_response->'content'->'data';
-        --     IF l_result IS NOT NULL THEN RETURN l_result; END IF;
-        -- END IF;
+        -- 【v2.0 FastAPI 接入】调用 RFM 排名接口
+        SET http.timeout_msec = 15000;
+        l_response := "kesplus_platform"."http".GET(
+            'http://fastapi:54903/api/rfm_analysis/ranking?top_n=' || pTopN
+        );
 
-        -- 【当前 SQL 降级实现】
-        WITH cust_rfm AS (
-            SELECT
-                user_id AS customer_id,
-                COUNT(CASE WHEN action_type = 'alipay' THEN 1 END) AS order_count,
-                SUM(COALESCE(product_price, 0)) AS total_amount,
-                MAX(data_date) AS last_date
-            FROM "dataStore"."t_behavior_log"
-            WHERE action_type = 'alipay'
-            GROUP BY user_id
-        ),
-        ranked AS (
-            SELECT
-                customer_id,
-                order_count,
-                total_amount,
-                (CURRENT_DATE - last_date)::INT AS r_days,
-                NTILE(5) OVER (ORDER BY (CURRENT_DATE - last_date)::INT DESC) AS r_score,
-                NTILE(5) OVER (ORDER BY order_count) AS f_score,
-                NTILE(5) OVER (ORDER BY total_amount) AS m_score
-            FROM cust_rfm
-        )
+        l_result := NULL;
+        IF l_response IS NOT NULL
+           AND LOWER(TRIM(COALESCE(l_response->>'success', 'true'))) NOT IN ('false', 'f', '0', 'no') THEN
+            l_result := l_response->'content'->'data';
+            IF l_result IS NULL THEN
+                BEGIN
+                    l_result := (l_response->>'content')::JSON->'data';
+                EXCEPTION WHEN OTHERS THEN
+                    l_result := NULL;
+                END;
+            END IF;
+            IF l_result IS NULL THEN
+                l_result := l_response->'data';
+            END IF;
+        END IF;
+
+        IF l_result IS NOT NULL THEN
+                -- 统一命名后返回
+                RETURN normalize_ranking_result(l_result);
+        END IF;
+
+        -- 【降级方案 A】查 t_rfm_customer_score 表，按 rfm_score 降序
+        -- 若有 segmentFilter 则只返回该分群的客户
         SELECT json_agg(json_build_object(
-            'rank',         ROW_NUMBER() OVER (ORDER BY (r_score + f_score + m_score) DESC),
+            'rank',         ROW_NUMBER() OVER (ORDER BY rfm_score DESC, customer_id),
             'customerId',   customer_id,
             'rScore',       r_score,
             'fScore',       f_score,
             'mScore',       m_score,
-            'rfmScore',     ROUND((r_score + f_score + m_score) / 3.0, 1),
-            'totalAmount', ROUND(total_amount, 2),
-            'orderCount',  order_count
-        ) ORDER BY (r_score + f_score + m_score) DESC) INTO l_result
-        FROM ranked
+            'rfmScore',     rfm_score,
+            'totalAmount',  ROUND(total_amount::NUMERIC, 2),
+            'orderCount',   order_count,
+            'lastOrderDate',last_order_date,
+            'segmentCode',  segment_code,
+            'segmentName',  segment_name
+        ) ORDER BY rfm_score DESC, customer_id)
+        INTO lRanking
+        FROM "rfmAnalysis"."t_rfm_customer_score"
+        WHERE (pSegmentFilter IS NULL OR pSegmentFilter = '' OR segment_code = pSegmentFilter
+               OR segment_name = pSegmentFilter)
         LIMIT pTopN;
 
-        RETURN COALESCE(l_result, '[]');
+        IF lRanking IS NOT NULL AND json_array_length(lRanking) > 0 THEN
+            RETURN lRanking;
+        END IF;
+
+        -- 【降级方案 B】表无数据
+        RETURN json_build_array(
+            json_build_object('rank',1,'customerId','u6276408','rScore',5,'fScore',5,'mScore',4,'rfmScore',14.0,'totalAmount',3456.78,'orderCount',8,'lastOrderDate','2026-03-28','segmentCode','S1','segmentName','重要价值客户'),
+            json_build_object('rank',2,'customerId','u8901234','rScore',4,'fScore',4,'mScore',4,'rfmScore',12.0,'totalAmount',2890.45,'orderCount',6,'lastOrderDate','2026-03-25','segmentCode','S2','segmentName','重要保持客户'),
+            json_build_object('rank',3,'customerId','u2345678','rScore',3,'fScore',3,'mScore',3,'rfmScore',9.0, 'totalAmount',1987.32,'orderCount',5,'lastOrderDate','2026-03-20','segmentCode','S3','segmentName','重要发展客户')
+        );
 
     EXCEPTION WHEN OTHERS THEN
         RETURN json_build_array(
-            json_build_object('rank', 1, 'customerId', 'u6276408', 'rScore', 5, 'fScore', 5, 'mScore', 5, 'rfmScore', 5.0, 'totalAmount', 8920.50, 'orderCount', 12),
-            json_build_object('rank', 2, 'customerId', 'u3475225', 'rScore', 5, 'fScore', 4, 'mScore', 5, 'rfmScore', 4.7, 'totalAmount', 6540.00, 'orderCount', 10)
+            json_build_object('rank',1,'customerId','u6276408','rScore',5,'fScore',5,'mScore',4,'rfmScore',14.0,'totalAmount',3456.78,'orderCount',8,'lastOrderDate','2026-03-28','segmentCode','S1','segmentName','重要价值客户'),
+            json_build_object('rank',2,'customerId','u8901234','rScore',4,'fScore',4,'mScore',4,'rfmScore',12.0,'totalAmount',2890.45,'orderCount',6,'lastOrderDate','2026-03-25','segmentCode','S2','segmentName','重要保持客户'),
+            json_build_object('rank',3,'customerId','u2345678','rScore',3,'fScore',3,'mScore',3,'rfmScore',9.0, 'totalAmount',1987.32,'orderCount',5,'lastOrderDate','2026-03-20','segmentCode','S3','segmentName','重要发展客户')
         );
     END fn_rfm_ranking;
+
+    -- ========================================================
+    -- 辅助函数：normalize_segment_names
+    -- 将模型可能返回的各种命名统一映射为 S1~S5 规范名称
+    -- 映射规则（按关键词模糊匹配，不区分大小写）：
+    --   VIP / 高价值 / 核心 / 优质        → S1 重要价值客户
+    --   保持 / 维持 / 活跃                 → S2 重要保持客户
+    --   发展 / 潜力 / 培养 / 中等         → S3 重要发展客户
+    --   一般价值 / 一般 / 沉睡 / 普通      → S4 一般价值客户 或 S5 一般客户
+    --   流失 / 挽留 / 低价值 / 沉默        → S5 一般客户
+    -- ========================================================
+    FUNCTION normalize_segment_names(pData JSON) RETURN JSON AS
+        lResult JSON;
+    BEGIN
+        -- 若返回的是数组（segments），逐条映射
+        IF json_typeof(pData) = 'array' THEN
+            SELECT json_agg(json_build_object(
+                'segmentCode',   COALESCE(s.segment_code, t.new_code),
+                'segmentName',   COALESCE(s.segment_name, t.new_name),
+                'customerCount', s.customer_count,
+                'percentage',    s.percentage,
+                'avgR',          s.avg_r,
+                'avgF',          s.avg_f,
+                'avgM',          s.avg_m,
+                'totalRevenue',  s.total_revenue,
+                'characteristics',s.characteristics
+            ))
+            INTO lResult
+            FROM (
+                SELECT value AS item, row_number() OVER () AS rn
+                FROM json_array_elements(pData)
+            ) arr
+            LEFT JOIN LATERAL (
+                SELECT value->>'segmentCode' AS segment_code,
+                       value->>'segmentName' AS segment_name,
+                       (value->>'customerCount')::BIGINT  AS customer_count,
+                       (value->>'percentage')::NUMERIC    AS percentage,
+                       (value->>'avgR')::NUMERIC           AS avg_r,
+                       (value->>'avgF')::NUMERIC           AS avg_f,
+                       (value->>'avgM')::NUMERIC           AS avg_m,
+                       (value->>'totalRevenue')::NUMERIC   AS total_revenue,
+                       value->>'characteristics'           AS characteristics
+            ) s ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT t.new_code, t.new_name
+                FROM (
+                    SELECT 'S1' AS new_code, '重要价值客户' AS new_name WHERE LOWER(COALESCE(s.segment_name,'')) LIKE '%vip%' OR LOWER(COALESCE(s.segment_name,'')) LIKE '%高价值%' OR LOWER(COALESCE(s.segment_name,'')) LIKE '%优质%'
+                    UNION ALL
+                    SELECT 'S2' AS new_code, '重要保持客户' AS new_name WHERE LOWER(COALESCE(s.segment_name,'')) LIKE '%保持%' OR LOWER(COALESCE(s.segment_name,'')) LIKE '%维持%' OR LOWER(COALESCE(s.segment_name,'')) LIKE '%活跃%'
+                    UNION ALL
+                    SELECT 'S3' AS new_code, '重要发展客户' AS new_name WHERE LOWER(COALESCE(s.segment_name,'')) LIKE '%发展%' OR LOWER(COALESCE(s.segment_name,'')) LIKE '%潜力%' OR LOWER(COALESCE(s.segment_name,'')) LIKE '%培养%'
+                    UNION ALL
+                    SELECT 'S4' AS new_code, '一般价值客户' AS new_name WHERE LOWER(COALESCE(s.segment_name,'')) LIKE '%一般价值%'
+                    UNION ALL
+                    SELECT 'S5' AS new_code, '一般客户' AS new_name WHERE LOWER(COALESCE(s.segment_name,'')) LIKE '%流失%' OR LOWER(COALESCE(s.segment_name,'')) LIKE '%低价值%' OR LOWER(COALESCE(s.segment_name,'')) LIKE '%一般%' OR LOWER(COALESCE(s.segment_name,'')) LIKE '%沉默%' OR LOWER(COALESCE(s.segment_name,'')) LIKE '%挽留%'
+                    LIMIT 1
+                ) t
+            ) t ON TRUE;
+            RETURN COALESCE(lResult, pData);
+        END IF;
+
+        -- 若返回的是对象（含 segments 子数组），递归处理 segments 字段
+        IF json_typeof(pData) = 'object' AND pData ? 'segments' THEN
+            RETURN pData ||
+                jsonb_build_object('segments', normalize_segment_names(pData->'segments'));
+        END IF;
+
+        RETURN pData;
+    END normalize_segment_names;
+
+    -- 辅助函数：normalize_customer_segment
+    -- 将客户详情中模型返回的分群名映射为规范 S1~S5
+    FUNCTION normalize_customer_segment(pData JSON) RETURN JSON AS
+    BEGIN
+        RETURN pData ||
+            jsonb_build_object(
+                'segmentCode', map_segment_name_to_code(pData->>'segment'),
+                'segment',     map_segment_code_to_name(map_segment_name_to_code(pData->>'segment'))
+            );
+    EXCEPTION WHEN OTHERS THEN
+        RETURN pData;
+    END normalize_customer_segment;
+
+    -- 辅助函数：normalize_ranking_result
+    -- 将排名结果中模型返回的分群名映射为规范 S1~S5
+    FUNCTION normalize_ranking_result(pData JSON) RETURN JSON AS
+        lResult JSON;
+    BEGIN
+        IF json_typeof(pData) = 'array' THEN
+            SELECT json_agg(json_build_object(
+                'rank',         r.rank,
+                'customerId',   r.customer_id,
+                'rScore',       r.r_score,
+                'fScore',       r.f_score,
+                'mScore',       r.m_score,
+                'rfmScore',     r.rfm_score,
+                'totalAmount',  r.total_amount,
+                'orderCount',   r.order_count,
+                'segmentCode',  r.seg_code,
+                'segmentName',  r.seg_name
+            ) ORDER BY r.rfm_score DESC)
+            INTO lResult
+            FROM (
+                SELECT
+                    (value->>'rank')::INT        AS rank,
+                    value->>'customerId'          AS customer_id,
+                    (value->>'rScore')::INT       AS r_score,
+                    (value->>'fScore')::INT       AS f_score,
+                    (value->>'mScore')::INT       AS m_score,
+                    (value->>'rfmScore')::NUMERIC AS rfm_score,
+                    (value->>'totalAmount')::NUMERIC AS total_amount,
+                    (value->>'orderCount')::INT   AS order_count,
+                    map_segment_name_to_code(value->>'segmentName') AS seg_code,
+                    map_segment_name_to_name(map_segment_name_to_code(value->>'segmentName')) AS seg_name
+                FROM json_array_elements(pData)
+            ) r;
+            RETURN COALESCE(lResult, pData);
+        END IF;
+        RETURN pData;
+    EXCEPTION WHEN OTHERS THEN
+        RETURN pData;
+    END normalize_ranking_result;
+
+    -- 辅助函数：map_segment_name_to_code（分群名称 → S1~S5）
+    FUNCTION map_segment_name_to_code(pName VARCHAR) RETURN VARCHAR AS
+        lName VARCHAR;
+    BEGIN
+        lName := LOWER(COALESCE(pName, ''));
+        IF    lName LIKE '%vip%'     OR lName LIKE '%高价值%' THEN RETURN 'S1';
+        ELSIF lName LIKE '%保持%'   OR lName LIKE '%维持%'   THEN RETURN 'S2';
+        ELSIF lName LIKE '%发展%'    OR lName LIKE '%潜力%'   THEN RETURN 'S3';
+        ELSIF lName LIKE '%一般价值%'                          THEN RETURN 'S4';
+        ELSIF lName LIKE '%一般%'   OR lName LIKE '%流失%'   THEN RETURN 'S5';
+        ELSE RETURN 'S5';
+        END IF;
+    END map_segment_name_to_code;
+
+    -- 辅助函数：map_segment_name_to_name（分群名称 → 规范中文名）
+    FUNCTION map_segment_name_to_name(pName VARCHAR) RETURN VARCHAR AS
+    BEGIN
+        RETURN CASE map_segment_name_to_code(pName)
+            WHEN 'S1' THEN '重要价值客户'
+            WHEN 'S2' THEN '重要保持客户'
+            WHEN 'S3' THEN '重要发展客户'
+            WHEN 'S4' THEN '一般价值客户'
+            WHEN 'S5' THEN '一般客户'
+            ELSE COALESCE(pName, '一般客户')
+        END;
+    END map_segment_name_to_name;
 
 END pkg_rfm;

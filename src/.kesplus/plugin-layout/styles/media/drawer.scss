@@ -1,0 +1,22 @@
+@use './index.scss' as *;
+
+/* 页面宽度小于800px
+------------------------------- */
+@media screen and (max-width: $sm) {
+	.el-drawer {
+		margin-bottom: 0;
+		width: 100vw !important;
+		height: 100vh !important;
+		margin-top: 0 !important;
+		margin-right: 0 !important;
+		margin-bottom: 0 !important;
+		margin-left: 0 !important;
+		display: flex;
+		flex-direction: column;
+
+		.el-drawer__body {
+			overflow-y: auto;
+			flex: 1;
+		}
+	}
+}

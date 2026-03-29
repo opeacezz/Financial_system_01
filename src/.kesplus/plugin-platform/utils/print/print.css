@@ -1,0 +1,8 @@
+@media print {
+  .page-break{
+    page-break-before: always;
+  }
+  .avoid-page-break {
+    page-break-after: avoid;
+  }
+}

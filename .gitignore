@@ -8,3 +8,6 @@ dist/
 .vscode/
 .idea/
 data/
+
+# 文档不上传仓库（本地可保留）
+*.md
