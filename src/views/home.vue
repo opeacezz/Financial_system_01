@@ -26,6 +26,7 @@
 </template>
 
 <script setup>
+import { computed, ref } from "vue";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
@@ -40,7 +41,7 @@ import ModelSection from "./dashboard/components/ModelSection.vue";
 import SystemSection from "./dashboard/components/SystemSection.vue";
 import DecisionSectionHead from "@/components/decision/DecisionSectionHead.vue";
 import { dashboardMenus } from "./dashboard/modules/menu";
-import { useDashboardState } from "./dashboard/modules/use-dashboard-state";
+import { useDataCacheStore } from "@/stores/dataCache";
 
 use([CanvasRenderer, BarChart, LineChart, PieChart, GridComponent, LegendComponent, TitleComponent, TooltipComponent]);
 
@@ -56,33 +57,23 @@ defineRouteMeta({
   isAffix: true,
 });
 
-const {
-  activeMenu,
-  keyword,
-  breadcrumb,
-  currentTitle,
-  overview,
-  productInsight,
-  reviewInsight,
-  behaviorInsight,
-  modelInsight,
-  systemStatus,
-  fetchOverview,
-  fetchProductInsight,
-  fetchReviewInsight,
-  fetchBehaviorInsight,
-  fetchModelInsight,
-  fetchSystemStatus,
-} = useDashboardState();
+// 从全局数据缓存 Store 读取（预加载数据，切换页面不重新加载）
+const store = useDataCacheStore();
 
-// 页面挂载时自动拉取真实数据
-import { onMounted } from "vue";
-onMounted(() => {
-  fetchOverview();
-  fetchProductInsight();
-  fetchReviewInsight();
-  fetchBehaviorInsight();
-  fetchModelInsight();
-  fetchSystemStatus();
+const activeMenu = ref("overview");
+const keyword = ref("");
+
+const currentTitle = computed(() => {
+  const map = dashboardMenus.reduce((m, i) => { m[i.key] = i.label; return m; }, {});
+  return map[activeMenu.value] || "首页总览";
 });
+const breadcrumb = computed(() => ["控制台", currentTitle.value]);
+
+// 直接从 Store 读取，无需 onMounted 重新请求
+const overview = computed(() => store.dashboard.overview ?? null);
+const productInsight = computed(() => store.dashboard.productInsight ?? null);
+const reviewInsight = computed(() => store.dashboard.reviewInsight ?? null);
+const behaviorInsight = computed(() => store.dashboard.behaviorInsight ?? null);
+const modelInsight = computed(() => store.dashboard.modelInsight ?? null);
+const systemStatus = computed(() => store.dashboard.systemStatus ?? null);
 </script>

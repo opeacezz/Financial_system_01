@@ -43,23 +43,26 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { LineChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useForecastDaily } from "../hooks/useSalesForecast";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { formatConfidenceWithUnit } from "@/utils/confidenceFormat";
 import { defineRouteMeta } from "@kesplus/kesplus";
 
 use([CanvasRenderer, LineChart, GridComponent, LegendComponent, TooltipComponent]);
 
 defineOptions({ name: "SalesForecastDailyPage" });
-defineRouteMeta({ name: "salesForecastDaily", title: "日粒度预测", icon: "Calendar" });
+defineRouteMeta({ name: "salesForecastDaily", title: "日粒度预测", icon: "Calendar", isKeepAlive: true });
 
+const store = useDataCacheStore();
 const dateRange = ref([]);
-const { data: dailyData, loading: dailyLoading, run: refreshDaily } = useForecastDaily();
+
+const dailyData = computed(() => store.salesForecast.daily);
+const dailyLoading = computed(() => store.getLoadingState("salesDaily"));
 
 const dailyOption = computed(() => {
   if (!dailyData.value) return {};
@@ -119,10 +122,8 @@ const refresh = () => {
     params.startDate = dateRange.value[0];
     params.endDate = dateRange.value[1];
   }
-  refreshDaily(params);
+  store.fetchSalesDaily(params);
 };
-
-onMounted(() => refresh());
 </script>
 
 <style scoped>

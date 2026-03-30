@@ -2,8 +2,8 @@
   <div class="rfm-segments-page page-container">
     <div class="page-header">
       <h2>RFM 客户分群列表</h2>
-      <el-button :loading="segmentsLoading" @click="refresh">
-        {{ segmentsLoading ? '加载中...' : '刷新' }}
+      <el-button :loading="store.getLoadingState('rfmSegments')" @click="refresh">
+        {{ store.getLoadingState('rfmSegments') ? '加载中...' : '刷新' }}
       </el-button>
     </div>
 
@@ -67,22 +67,20 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
-import { useRfmSegments } from "../hooks/useRfmAnalysis";
+import { computed } from "vue";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { defineRouteMeta } from "@kesplus/kesplus";
 
 defineOptions({ name: "RfmSegmentsPage" });
-defineRouteMeta({ name: "rfmSegments", title: "客户分群", icon: "Grid" });
+defineRouteMeta({ name: "rfmSegments", title: "客户分群", icon: "Grid", isKeepAlive: true });
 
-const { data: segmentsData, loading: segmentsLoading, run: refreshSegments } = useRfmSegments();
+const store = useDataCacheStore();
 
+const segmentsData = computed(() => store.rfmAnalysis.segments);
 const segmentTableData = computed(() => segmentsData.value || []);
-
 const segmentCards = computed(() => segmentsData.value || []);
 
-const refresh = () => refreshSegments();
-
-onMounted(() => refresh());
+const refresh = () => store.fetchRfmSegments();
 </script>
 
 <style scoped>

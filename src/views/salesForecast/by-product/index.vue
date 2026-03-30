@@ -44,13 +44,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { BarChart } from "echarts/charts";
 import { GridComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useForecastByProduct } from "../hooks/useSalesForecast";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { formatConfidenceWithUnit } from "@/utils/confidenceFormat";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildBarOption } from "@/views/dashboard/modules/chart-options";
@@ -58,10 +58,13 @@ import { buildBarOption } from "@/views/dashboard/modules/chart-options";
 use([CanvasRenderer, BarChart, GridComponent, TooltipComponent]);
 
 defineOptions({ name: "SalesForecastByProductPage" });
-defineRouteMeta({ name: "salesForecastByProduct", title: "商品维预测", icon: "Goods" });
+defineRouteMeta({ name: "salesForecastByProduct", title: "商品维预测", icon: "Goods", isKeepAlive: true });
 
+const store = useDataCacheStore();
 const topN = ref(10);
-const { data: productData, loading: productLoading, run: refreshProduct } = useForecastByProduct();
+
+const productData = computed(() => store.salesForecast.byProduct);
+const productLoading = computed(() => store.getLoadingState("salesByProduct"));
 
 const rankOption = computed(() => {
   if (!productData.value) return {};
@@ -76,10 +79,8 @@ const rankOption = computed(() => {
 const productTableData = computed(() => productData.value?.products || []);
 
 const refresh = () => {
-  refreshProduct({ topN: topN.value });
+  store.fetchSalesByProduct({ topN: topN.value });
 };
-
-onMounted(() => refresh());
 </script>
 
 <style scoped>

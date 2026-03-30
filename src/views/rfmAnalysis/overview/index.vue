@@ -10,8 +10,8 @@
           value-format="YYYY-MM-DD"
           @change="handleSearch"
         />
-        <el-button type="primary" :loading="overviewLoading" @click="refresh">
-          {{ overviewLoading ? '加载中...' : '刷新数据' }}
+        <el-button type="primary" :loading="store.getLoadingState('rfmOverview')" @click="refresh">
+          {{ store.getLoadingState('rfmOverview') ? '加载中...' : '刷新数据' }}
         </el-button>
       </div>
     </div>
@@ -80,23 +80,26 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { PieChart } from "echarts/charts";
 import { LegendComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useRfmOverview } from "../hooks/useRfmAnalysis";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildPieOption } from "@/views/dashboard/modules/chart-options";
 
 use([CanvasRenderer, PieChart, LegendComponent, TooltipComponent]);
 
 defineOptions({ name: "RfmOverviewPage" });
-defineRouteMeta({ name: "rfmOverview", title: "RFM概览", icon: "User" });
+defineRouteMeta({ name: "rfmOverview", title: "RFM概览", icon: "User", isKeepAlive: true });
 
+const store = useDataCacheStore();
 const refDate = ref("");
-const { data: overviewData, loading: overviewLoading, run: refreshOverview } = useRfmOverview();
+
+// 直接从 Store 读取（预加载数据，切换页面不重新加载）
+const overviewData = computed(() => store.rfmAnalysis.overview);
 
 const kpi = computed(() => {
   const d = overviewData.value || {};
@@ -114,19 +117,15 @@ const segmentTableData = computed(() => overviewData.value?.segments || []);
 
 const pieOption = computed(() => {
   const segs = overviewData.value?.segments || [];
-  return buildPieOption(
-    segs.map((s) => ({ name: s.segmentName, value: s.customerCount }))
-  );
+  return buildPieOption(segs.map((s) => ({ name: s.segmentName, value: s.customerCount })));
 });
 
 const handleSearch = () => refresh();
 const refresh = () => {
   const params = {};
   if (refDate.value) params.referenceDate = refDate.value;
-  refreshOverview(params);
+  store.fetchRfmOverview(params);
 };
-
-onMounted(() => refresh());
 </script>
 
 <style scoped>

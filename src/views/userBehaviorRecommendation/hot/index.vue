@@ -46,23 +46,25 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
-import { useHotRecommend } from "../hooks/useUserBehavior";
+import { computed, ref } from "vue";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { defineRouteMeta } from "@kesplus/kesplus";
 
 defineOptions({ name: "HotRecommendPage" });
-defineRouteMeta({ name: "hotRecommend", title: "热门推荐", icon: "Star" });
+defineRouteMeta({ name: "hotRecommend", title: "热门推荐", icon: "Star", isKeepAlive: true });
 
+const store = useDataCacheStore();
 const category = ref("");
 const topK = ref(20);
 
-const { data: hotData, loading: hotLoading, run: refreshHot } = useHotRecommend();
+const hotLoading = computed(() => store.getLoadingState("behaviorHot"));
 
 const hotList = computed(() => {
-  if (!hotData.value) return [];
+  const v = store.userBehavior.hot;
+  if (!v) return [];
   let raw = [];
-  if (Array.isArray(hotData.value)) raw = hotData.value;
-  else raw = hotData.value.hotItems || hotData.value.products || hotData.value.list || [];
+  if (Array.isArray(v)) raw = v;
+  else raw = v.hotItems || v.products || v.list || [];
   return raw.map((item) => ({
     ...item,
     salesCount: item.salesCount ?? item.heat ?? item.score,
@@ -76,10 +78,8 @@ const handleImgError = (e) => {
 const refresh = () => {
   const params = { topK: topK.value };
   if (category.value) params.category = category.value;
-  refreshHot(params);
+  store.fetchBehaviorHot(params);
 };
-
-onMounted(() => refresh());
 </script>
 
 <style scoped>

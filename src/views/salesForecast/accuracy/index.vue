@@ -56,22 +56,25 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed } from "vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { LineChart } from "echarts/charts";
 import { GridComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useForecastAccuracy } from "../hooks/useSalesForecast";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildLineOption } from "@/views/dashboard/modules/chart-options";
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent]);
 
 defineOptions({ name: "SalesForecastAccuracyPage" });
-defineRouteMeta({ name: "salesForecastAccuracy", title: "预测准确率", icon: "Finished" });
+defineRouteMeta({ name: "salesForecastAccuracy", title: "预测准确率", icon: "Finished", isKeepAlive: true });
 
-const { data: accuracyData, loading: accuracyLoading, run: refreshAccuracy } = useForecastAccuracy();
+const store = useDataCacheStore();
+
+const accuracyData = computed(() => store.salesForecast.accuracy);
+const accuracyLoading = computed(() => store.getLoadingState("salesAccuracy"));
 
 const metrics = computed(() => accuracyData.value || {});
 const trendOption = computed(() => {
@@ -84,9 +87,7 @@ const trendOption = computed(() => {
 });
 const modelCompareData = computed(() => accuracyData.value?.models || []);
 
-const refresh = () => refreshAccuracy();
-
-onMounted(() => refresh());
+const refresh = () => store.fetchSalesAccuracy();
 </script>
 
 <style scoped>

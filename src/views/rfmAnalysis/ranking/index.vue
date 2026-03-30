@@ -17,7 +17,7 @@
           <el-option label="S4 一般价值客户" value="S4" />
           <el-option label="S5 一般客户" value="S5" />
         </el-select>
-        <el-button type="primary" :loading="rankingLoading" @click="refresh">
+        <el-button type="primary" :loading="store.getLoadingState('rfmRanking')" @click="refresh">
           查询
         </el-button>
       </div>
@@ -61,26 +61,29 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { BarChart } from "echarts/charts";
 import { GridComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useRfmRanking } from "../hooks/useRfmAnalysis";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildBarOption } from "@/views/dashboard/modules/chart-options";
 
 use([CanvasRenderer, BarChart, GridComponent, TooltipComponent]);
 
 defineOptions({ name: "RfmRankingPage" });
-defineRouteMeta({ name: "rfmRanking", title: "客户排名", icon: "Rank" });
+defineRouteMeta({ name: "rfmRanking", title: "客户排名", icon: "Rank", isKeepAlive: true });
 
+const store = useDataCacheStore();
 const topN = ref(20);
 const segmentFilter = ref("");
-const { data: rankingData, loading: rankingLoading, run: refreshRanking } = useRfmRanking();
 
-const rankingTableData = computed(() => rankingData.value || []);
+// 直接从 Store 读取（预加载数据）
+const rankingData = computed(() => store.rfmAnalysis.ranking || []);
+
+const rankingTableData = computed(() => rankingData.value);
 
 const rankOption = computed(() => {
   const rows = rankingData.value || [];
@@ -95,10 +98,8 @@ const rankOption = computed(() => {
 const refresh = () => {
   const params = { topN: topN.value };
   if (segmentFilter.value) params.segmentFilter = segmentFilter.value;
-  refreshRanking(params);
+  store.fetchRfmRanking(params);
 };
-
-onMounted(() => refresh());
 </script>
 
 <style scoped>

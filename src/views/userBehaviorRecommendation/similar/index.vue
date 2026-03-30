@@ -46,21 +46,23 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { useSimilarItems } from "../hooks/useUserBehavior";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { defineRouteMeta } from "@kesplus/kesplus";
 
 defineOptions({ name: "SimilarItemsPage" });
-defineRouteMeta({ name: "similarRecommend", title: "相似商品", icon: "Connection" });
+defineRouteMeta({ name: "similarRecommend", title: "相似商品", icon: "Connection", isKeepAlive: true });
 
+const store = useDataCacheStore();
 const itemId = ref("");
 const topK = ref(10);
 
-const { data: similarData, loading: similarLoading, run: refreshSimilar } = useSimilarItems();
+const similarLoading = computed(() => store.getLoadingState("behaviorSimilar"));
 
 const similarList = computed(() => {
-  if (!similarData.value) return [];
-  if (Array.isArray(similarData.value)) return similarData.value;
-  return similarData.value.similarItems || similarData.value.products || [];
+  const v = store.userBehavior.similar;
+  if (!v) return [];
+  if (Array.isArray(v)) return v;
+  return v.similarItems || v.products || [];
 });
 
 const handleImgError = (e) => {
@@ -69,7 +71,7 @@ const handleImgError = (e) => {
 
 const handleSearch = () => {
   if (!itemId.value) return;
-  refreshSimilar({ itemId: itemId.value, topK: topK.value });
+  store.fetchBehaviorSimilar({ itemId: itemId.value, topK: topK.value });
 };
 </script>
 

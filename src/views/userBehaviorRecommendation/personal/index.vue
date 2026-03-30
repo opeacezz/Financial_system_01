@@ -61,22 +61,23 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
-import { usePersonalRecommend } from "../hooks/useUserBehavior";
+import { computed, ref } from "vue";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { defineRouteMeta } from "@kesplus/kesplus";
 
 defineOptions({ name: "PersonalRecommendPage" });
-defineRouteMeta({ name: "personalRecommend", title: "商品推荐", icon: "Goods" });
+defineRouteMeta({ name: "personalRecommend", title: "商品推荐", icon: "Goods", isKeepAlive: true });
 
+const store = useDataCacheStore();
 const userId = ref("");
 const category = ref("");
 const topK = ref(10);
 
-const { data: recommendData, loading: recommendLoading, run: refreshRecommend } = usePersonalRecommend();
+const recommendLoading = computed(() => store.getLoadingState("behaviorPersonal"));
 
 const recommendList = computed(() => {
-  if (!recommendData.value) return [];
-  const v = recommendData.value;
+  const v = store.userBehavior.personal;
+  if (!v) return [];
   let raw = [];
   if (Array.isArray(v)) raw = v;
   else {
@@ -104,12 +105,8 @@ const handleSearch = () => {
   const params = { topK: topK.value };
   if (userId.value) params.userId = userId.value;
   if (category.value) params.category = category.value;
-  refreshRecommend(params);
+  store.fetchBehaviorPersonal(params);
 };
-
-onMounted(() => {
-  refreshRecommend({ topK: topK.value });
-});
 </script>
 
 <style scoped>

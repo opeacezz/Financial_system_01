@@ -72,13 +72,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { LineChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useBehaviorOverview } from "../hooks/useUserBehavior";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildLineOption } from "@/views/dashboard/modules/chart-options";
 import { normalizeBehaviorOverview } from "../utils/normalizeBehaviorApi";
@@ -87,12 +87,14 @@ import { defaultBehaviorDateRange, getBehaviorQueryParams } from "../utils/behav
 use([CanvasRenderer, LineChart, GridComponent, LegendComponent, TooltipComponent]);
 
 defineOptions({ name: "BehaviorOverviewPage" });
-defineRouteMeta({ name: "behaviorOverview", title: "行为概览", icon: "DataAnalysis" });
+defineRouteMeta({ name: "behaviorOverview", title: "行为概览", icon: "DataAnalysis", isKeepAlive: true });
 
+const store = useDataCacheStore();
 const dateRange = ref(defaultBehaviorDateRange());
-const { data: overviewData, loading: overviewLoading, run: refreshOverview } = useBehaviorOverview();
 
-const overviewPayload = computed(() => normalizeBehaviorOverview(overviewData.value));
+const overviewLoading = computed(() => store.getLoadingState("behaviorOverview"));
+
+const overviewPayload = computed(() => normalizeBehaviorOverview(store.userBehavior.overview));
 
 const kpi = computed(() => overviewPayload.value || {});
 
@@ -112,10 +114,8 @@ const hotItems = computed(() => overviewPayload.value?.hotItems || []);
 
 const handleSearch = () => refresh();
 const refresh = () => {
-  refreshOverview(getBehaviorQueryParams(dateRange));
+  store.fetchBehaviorOverview(getBehaviorQueryParams(dateRange));
 };
-
-onMounted(() => refresh());
 </script>
 
 <style scoped>

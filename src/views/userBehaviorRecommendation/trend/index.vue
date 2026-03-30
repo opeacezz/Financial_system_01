@@ -44,13 +44,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { LineChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useBehaviorTrend } from "../hooks/useUserBehavior";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildLineOption } from "@/views/dashboard/modules/chart-options";
 import { normalizeBehaviorTrend } from "../utils/normalizeBehaviorApi";
@@ -59,12 +59,14 @@ import { defaultBehaviorDateRange, getBehaviorQueryParams } from "../utils/behav
 use([CanvasRenderer, LineChart, GridComponent, LegendComponent, TooltipComponent]);
 
 defineOptions({ name: "BehaviorTrendPage" });
-defineRouteMeta({ name: "behaviorTrend", title: "行为趋势", icon: "TrendCharts" });
+defineRouteMeta({ name: "behaviorTrend", title: "行为趋势", icon: "TrendCharts", isKeepAlive: true });
 
+const store = useDataCacheStore();
 const dateRange = ref(defaultBehaviorDateRange());
-const { data: trendData, loading: trendLoading, run: refreshTrend } = useBehaviorTrend();
 
-const trendPayload = computed(() => normalizeBehaviorTrend(trendData.value));
+const trendLoading = computed(() => store.getLoadingState("behaviorTrend"));
+
+const trendPayload = computed(() => normalizeBehaviorTrend(store.userBehavior.trend));
 
 const trendOption = computed(() => {
   const d = trendPayload.value || {};
@@ -109,10 +111,8 @@ const funnelData = computed(() => {
 
 const handleSearch = () => refresh();
 const refresh = () => {
-  refreshTrend(getBehaviorQueryParams(dateRange));
+  store.fetchBehaviorTrend(getBehaviorQueryParams(dateRange));
 };
-
-onMounted(() => refresh());
 </script>
 
 <style scoped>

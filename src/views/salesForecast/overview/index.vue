@@ -71,13 +71,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { LineChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useForecastOverview } from "../hooks/useSalesForecast";
+import { useDataCacheStore } from "@/stores/dataCache";
 import { confidenceToPercentDisplay } from "@/utils/confidenceFormat";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildLineOption } from "@/views/dashboard/modules/chart-options";
@@ -89,10 +89,14 @@ defineRouteMeta({
   name: "salesForecastOverview",
   title: "预测概览",
   icon: "TrendCharts",
+  isKeepAlive: true,
 });
 
+const store = useDataCacheStore();
 const dateRange = ref([]);
-const { data: overviewData, loading: overviewLoading, run: refreshOverview } = useForecastOverview();
+
+const overviewData = computed(() => store.salesForecast.overview);
+const overviewLoading = computed(() => store.getLoadingState("salesOverview"));
 
 const kpi = computed(() => overviewData.value || {});
 
@@ -118,7 +122,7 @@ const trendOption = computed(() => {
 
 const handleDateChange = () => {
   if (dateRange.value && dateRange.value.length === 2) {
-    refreshOverview({ startDate: dateRange.value[0], endDate: dateRange.value[1] });
+    store.fetchSalesOverview({ startDate: dateRange.value[0], endDate: dateRange.value[1] });
   }
 };
 
@@ -128,12 +132,8 @@ const refresh = () => {
     params.startDate = dateRange.value[0];
     params.endDate = dateRange.value[1];
   }
-  refreshOverview(params);
+  store.fetchSalesOverview(params);
 };
-
-onMounted(() => {
-  refresh();
-});
 </script>
 
 <style scoped>

@@ -53,7 +53,8 @@ export function getRoutes() {
         "meta": {
           "name": "rfmCustomer",
           "title": "客户详情",
-          "icon": "UserFilled"
+          "icon": "UserFilled",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -64,7 +65,8 @@ export function getRoutes() {
         "meta": {
           "name": "rfmOverview",
           "title": "RFM概览",
-          "icon": "User"
+          "icon": "User",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -75,7 +77,8 @@ export function getRoutes() {
         "meta": {
           "name": "rfmRanking",
           "title": "客户排名",
-          "icon": "Rank"
+          "icon": "Rank",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -86,7 +89,8 @@ export function getRoutes() {
         "meta": {
           "name": "rfmSegments",
           "title": "客户分群",
-          "icon": "Grid"
+          "icon": "Grid",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -97,7 +101,8 @@ export function getRoutes() {
         "meta": {
           "name": "salesForecastAccuracy",
           "title": "预测准确率",
-          "icon": "Finished"
+          "icon": "Finished",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -108,7 +113,8 @@ export function getRoutes() {
         "meta": {
           "name": "salesForecastByProduct",
           "title": "商品维预测",
-          "icon": "Goods"
+          "icon": "Goods",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -119,7 +125,8 @@ export function getRoutes() {
         "meta": {
           "name": "salesForecastDaily",
           "title": "日粒度预测",
-          "icon": "Calendar"
+          "icon": "Calendar",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -130,7 +137,8 @@ export function getRoutes() {
         "meta": {
           "name": "salesForecastOverview",
           "title": "预测概览",
-          "icon": "TrendCharts"
+          "icon": "TrendCharts",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -141,7 +149,8 @@ export function getRoutes() {
         "meta": {
           "name": "hotRecommend",
           "title": "热门推荐",
-          "icon": "Star"
+          "icon": "Star",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -152,7 +161,8 @@ export function getRoutes() {
         "meta": {
           "name": "behaviorOverview",
           "title": "行为概览",
-          "icon": "DataAnalysis"
+          "icon": "DataAnalysis",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -163,7 +173,8 @@ export function getRoutes() {
         "meta": {
           "name": "personalRecommend",
           "title": "商品推荐",
-          "icon": "Goods"
+          "icon": "Goods",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -174,7 +185,8 @@ export function getRoutes() {
         "meta": {
           "name": "similarRecommend",
           "title": "相似商品",
-          "icon": "Connection"
+          "icon": "Connection",
+          "isKeepAlive": true
         },
         "count": 14
       },
@@ -185,7 +197,8 @@ export function getRoutes() {
         "meta": {
           "name": "behaviorTrend",
           "title": "行为趋势",
-          "icon": "TrendCharts"
+          "icon": "TrendCharts",
+          "isKeepAlive": true
         },
         "count": 14
       },
