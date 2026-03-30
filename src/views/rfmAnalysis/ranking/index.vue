@@ -67,7 +67,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { BarChart } from "echarts/charts";
 import { GridComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useRfmRanking } from "./hooks/useRfmAnalysis";
+import { useRfmRanking } from "../hooks/useRfmAnalysis";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildBarOption } from "@/views/dashboard/modules/chart-options";
 

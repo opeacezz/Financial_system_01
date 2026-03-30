@@ -49,7 +49,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { LineChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useForecastDaily } from "./hooks/useSalesForecast";
+import { useForecastDaily } from "../hooks/useSalesForecast";
 import { formatConfidenceWithUnit } from "@/utils/confidenceFormat";
 import { defineRouteMeta } from "@kesplus/kesplus";
 

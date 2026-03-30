@@ -77,7 +77,7 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { useRfmCustomerDetail } from "./hooks/useRfmAnalysis";
+import { useRfmCustomerDetail } from "../hooks/useRfmAnalysis";
 import { defineRouteMeta } from "@kesplus/kesplus";
 
 defineOptions({ name: "RfmCustomerDetailPage" });

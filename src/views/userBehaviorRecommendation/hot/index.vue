@@ -47,7 +47,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { useHotRecommend } from "./hooks/useUserBehavior";
+import { useHotRecommend } from "../hooks/useUserBehavior";
 import { defineRouteMeta } from "@kesplus/kesplus";
 
 defineOptions({ name: "HotRecommendPage" });

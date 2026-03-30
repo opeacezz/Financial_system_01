@@ -46,7 +46,7 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { useSimilarItems } from "./hooks/useUserBehavior";
+import { useSimilarItems } from "../hooks/useUserBehavior";
 import { defineRouteMeta } from "@kesplus/kesplus";
 
 defineOptions({ name: "SimilarItemsPage" });

@@ -50,7 +50,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { BarChart } from "echarts/charts";
 import { GridComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useForecastByProduct } from "./hooks/useSalesForecast";
+import { useForecastByProduct } from "../hooks/useSalesForecast";
 import { formatConfidenceWithUnit } from "@/utils/confidenceFormat";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildBarOption } from "@/views/dashboard/modules/chart-options";

@@ -86,7 +86,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { PieChart } from "echarts/charts";
 import { LegendComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useRfmOverview } from "./hooks/useRfmAnalysis";
+import { useRfmOverview } from "../hooks/useRfmAnalysis";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildPieOption } from "@/views/dashboard/modules/chart-options";
 

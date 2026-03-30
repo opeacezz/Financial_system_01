@@ -62,7 +62,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { usePersonalRecommend } from "./hooks/useUserBehavior";
+import { usePersonalRecommend } from "../hooks/useUserBehavior";
 import { defineRouteMeta } from "@kesplus/kesplus";
 
 defineOptions({ name: "PersonalRecommendPage" });

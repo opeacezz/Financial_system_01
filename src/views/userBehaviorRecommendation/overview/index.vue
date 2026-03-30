@@ -78,11 +78,11 @@ import { CanvasRenderer } from "echarts/renderers";
 import { LineChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useBehaviorOverview } from "./hooks/useUserBehavior";
+import { useBehaviorOverview } from "../hooks/useUserBehavior";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildLineOption } from "@/views/dashboard/modules/chart-options";
-import { normalizeBehaviorOverview } from "./utils/normalizeBehaviorApi";
-import { defaultBehaviorDateRange, getBehaviorQueryParams } from "./utils/behaviorDateParams";
+import { normalizeBehaviorOverview } from "../utils/normalizeBehaviorApi";
+import { defaultBehaviorDateRange, getBehaviorQueryParams } from "../utils/behaviorDateParams";
 
 use([CanvasRenderer, LineChart, GridComponent, LegendComponent, TooltipComponent]);
 

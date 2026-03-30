@@ -77,7 +77,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { LineChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import BaseChart from "@/components/decision/BaseChart.vue";
-import { useForecastOverview } from "./hooks/useSalesForecast";
+import { useForecastOverview } from "../hooks/useSalesForecast";
 import { confidenceToPercentDisplay } from "@/utils/confidenceFormat";
 import { defineRouteMeta } from "@kesplus/kesplus";
 import { buildLineOption } from "@/views/dashboard/modules/chart-options";

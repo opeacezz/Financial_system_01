@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import { createRouter as createVueRouter, createWebHashHistory, ApplyPluginsType } from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/node_modules/.pnpm/@kesplus+runtime@3.2.0_vue@3.5.31_typescript@5.9.3_/node_modules/@kesplus/runtime';
+import { createRouter as createVueRouter, createWebHistory, ApplyPluginsType } from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/node_modules/.pnpm/@kesplus+runtime@3.2.0_vue@3.5.31_typescript@5.9.3_/node_modules/@kesplus/runtime';
 import { plugin } from '../plugin';
 import { initialState} from '../../initialState';
 
@@ -15,7 +15,7 @@ export function createRouter(routes) {
     args: {
       base: ROUTER_BASE
     },
-    initialValue: createWebHashHistory,
+    initialValue: createWebHistory,
   });
   // 修改routes
   plugin.applyPlugins({

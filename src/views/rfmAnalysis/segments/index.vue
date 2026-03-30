@@ -68,7 +68,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { useRfmSegments } from "./hooks/useRfmAnalysis";
+import { useRfmSegments } from "../hooks/useRfmAnalysis";
 import { defineRouteMeta } from "@kesplus/kesplus";
 
 defineOptions({ name: "RfmSegmentsPage" });

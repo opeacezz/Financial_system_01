@@ -3,6 +3,19 @@
 import _cUsersMaoxiDesktop新建文件夹2FinancialSystem01SrcKesplusPluginLayoutViewsIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/.kesplus/plugin-layout/views/index.vue'
 import _homePageOdsUserActionLogIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/home-page/ods-user-action-log/index.vue'
 import _homePageTOdsUserActionLogIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/home-page/t-ods-user-action-log/index.vue'
+import _rfmAnalysisCustomerIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/rfmAnalysis/customer/index.vue'
+import _rfmAnalysisOverviewIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/rfmAnalysis/overview/index.vue'
+import _rfmAnalysisRankingIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/rfmAnalysis/ranking/index.vue'
+import _rfmAnalysisSegmentsIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/rfmAnalysis/segments/index.vue'
+import _salesForecastAccuracyIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/salesForecast/accuracy/index.vue'
+import _salesForecastByProductIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/salesForecast/by-product/index.vue'
+import _salesForecastDailyIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/salesForecast/daily/index.vue'
+import _salesForecastOverviewIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/salesForecast/overview/index.vue'
+import _userBehaviorRecommendationHotIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/userBehaviorRecommendation/hot/index.vue'
+import _userBehaviorRecommendationOverviewIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/userBehaviorRecommendation/overview/index.vue'
+import _userBehaviorRecommendationPersonalIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/userBehaviorRecommendation/personal/index.vue'
+import _userBehaviorRecommendationSimilarIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/userBehaviorRecommendation/similar/index.vue'
+import _userBehaviorRecommendationTrendIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/userBehaviorRecommendation/trend/index.vue'
 import _home from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/home.vue'
 import _loginIndex from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/views/login/index.vue'
 import _cUsersMaoxiDesktop新建文件夹2FinancialSystem01SrcKesplusPluginLayoutViews403 from 'C:/Users/maoxi/Desktop/新建文件夹 (2)/Financial_system_01/src/.kesplus/plugin-layout/views/403.vue'
@@ -34,6 +47,149 @@ export function getRoutes() {
         "count": 14
       },
       {
+        "path": "/rfmanalysis/customer",
+        "component": _rfmAnalysisCustomerIndex,
+        "name": "rfmCustomer",
+        "meta": {
+          "name": "rfmCustomer",
+          "title": "客户详情",
+          "icon": "UserFilled"
+        },
+        "count": 14
+      },
+      {
+        "path": "/rfmanalysis/overview",
+        "component": _rfmAnalysisOverviewIndex,
+        "name": "rfmOverview",
+        "meta": {
+          "name": "rfmOverview",
+          "title": "RFM概览",
+          "icon": "User"
+        },
+        "count": 14
+      },
+      {
+        "path": "/rfmanalysis/ranking",
+        "component": _rfmAnalysisRankingIndex,
+        "name": "rfmRanking",
+        "meta": {
+          "name": "rfmRanking",
+          "title": "客户排名",
+          "icon": "Rank"
+        },
+        "count": 14
+      },
+      {
+        "path": "/rfmanalysis/segments",
+        "component": _rfmAnalysisSegmentsIndex,
+        "name": "rfmSegments",
+        "meta": {
+          "name": "rfmSegments",
+          "title": "客户分群",
+          "icon": "Grid"
+        },
+        "count": 14
+      },
+      {
+        "path": "/salesforecast/accuracy",
+        "component": _salesForecastAccuracyIndex,
+        "name": "salesForecastAccuracy",
+        "meta": {
+          "name": "salesForecastAccuracy",
+          "title": "预测准确率",
+          "icon": "Finished"
+        },
+        "count": 14
+      },
+      {
+        "path": "/salesforecast/by-product",
+        "component": _salesForecastByProductIndex,
+        "name": "salesForecastByProduct",
+        "meta": {
+          "name": "salesForecastByProduct",
+          "title": "商品维预测",
+          "icon": "Goods"
+        },
+        "count": 14
+      },
+      {
+        "path": "/salesforecast/daily",
+        "component": _salesForecastDailyIndex,
+        "name": "salesForecastDaily",
+        "meta": {
+          "name": "salesForecastDaily",
+          "title": "日粒度预测",
+          "icon": "Calendar"
+        },
+        "count": 14
+      },
+      {
+        "path": "/salesforecast/overview",
+        "component": _salesForecastOverviewIndex,
+        "name": "salesForecastOverview",
+        "meta": {
+          "name": "salesForecastOverview",
+          "title": "预测概览",
+          "icon": "TrendCharts"
+        },
+        "count": 14
+      },
+      {
+        "path": "/userbehaviorrecommendation/hot",
+        "component": _userBehaviorRecommendationHotIndex,
+        "name": "hotRecommend",
+        "meta": {
+          "name": "hotRecommend",
+          "title": "热门推荐",
+          "icon": "Star"
+        },
+        "count": 14
+      },
+      {
+        "path": "/userbehaviorrecommendation/overview",
+        "component": _userBehaviorRecommendationOverviewIndex,
+        "name": "behaviorOverview",
+        "meta": {
+          "name": "behaviorOverview",
+          "title": "行为概览",
+          "icon": "DataAnalysis"
+        },
+        "count": 14
+      },
+      {
+        "path": "/userbehaviorrecommendation/personal",
+        "component": _userBehaviorRecommendationPersonalIndex,
+        "name": "personalRecommend",
+        "meta": {
+          "name": "personalRecommend",
+          "title": "商品推荐",
+          "icon": "Goods"
+        },
+        "count": 14
+      },
+      {
+        "path": "/userbehaviorrecommendation/similar",
+        "component": _userBehaviorRecommendationSimilarIndex,
+        "name": "similarRecommend",
+        "meta": {
+          "name": "similarRecommend",
+          "title": "相似商品",
+          "icon": "Connection"
+        },
+        "count": 14
+      },
+      {
+        "path": "/userbehaviorrecommendation/trend",
+        "component": _userBehaviorRecommendationTrendIndex,
+        "name": "behaviorTrend",
+        "meta": {
+          "name": "behaviorTrend",
+          "title": "行为趋势",
+          "icon": "TrendCharts"
+        },
+        "count": 14
+      },
+      {
         "path": "/home",
         "component": _home,
         "name": "home",
@@ -56,6 +212,58 @@ export function getRoutes() {
           }
         },
         "count": 7
+      },
+      {
+        "path": "/salesForecast/overview",
+        "redirect": "/salesforecast/overview"
+      },
+      {
+        "path": "/salesForecast/daily",
+        "redirect": "/salesforecast/daily"
+      },
+      {
+        "path": "/salesForecast/by-product",
+        "redirect": "/salesforecast/by-product"
+      },
+      {
+        "path": "/salesForecast/accuracy",
+        "redirect": "/salesforecast/accuracy"
+      },
+      {
+        "path": "/rfmAnalysis/overview",
+        "redirect": "/rfmanalysis/overview"
+      },
+      {
+        "path": "/rfmAnalysis/segments",
+        "redirect": "/rfmanalysis/segments"
+      },
+      {
+        "path": "/rfmAnalysis/ranking",
+        "redirect": "/rfmanalysis/ranking"
+      },
+      {
+        "path": "/rfmAnalysis/customer",
+        "redirect": "/rfmanalysis/customer"
+      },
+      {
+        "path": "/userBehaviorRecommendation/overview",
+        "redirect": "/userbehaviorrecommendation/overview"
+      },
+      {
+        "path": "/userBehaviorRecommendation/trend",
+        "redirect": "/userbehaviorrecommendation/trend"
+      },
+      {
+        "path": "/userBehaviorRecommendation/personal",
+        "redirect": "/userbehaviorrecommendation/personal"
+      },
+      {
+        "path": "/userBehaviorRecommendation/hot",
+        "redirect": "/userbehaviorrecommendation/hot"
+      },
+      {
+        "path": "/userBehaviorRecommendation/similar",
+        "redirect": "/userbehaviorrecommendation/similar"
       }
     ],
     "redirect": "/home",
