@@ -1,0 +1,17 @@
+{
+	"id":"dfb8894291c34ac28e3458bba277e0ff",
+	"module_name":"系统管理",
+	"module_path":"/kesplus_base",
+	"module_code":"kesplus_base",
+	"module_icon":"Setting",
+	"create_time":"2026-03-27T14:08:47",
+	"create_by":"546508b9842c4e3698a1f2d3ae6fa917",
+	"app_id":"546508b9842c4e3698a1f2d3ae6fa917",
+	"type":0,
+	"enabled":1,
+	"status":1,
+	"charge_by":"546508b9842c4e3698a1f2d3ae6fa917",
+	"sort":1,
+	"module_version":"V3.1",
+	"parent_id":"0"
+}

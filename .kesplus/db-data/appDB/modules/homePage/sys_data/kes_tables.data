@@ -1,0 +1,26 @@
+48098d6f799847ddaf33fc436c42d1a7,df76986bd13845ff8287caca5a98e8da,3ba2d1e8f4414eacb850e95b3358a3e6,,t_ods_user_action_log,system,homePage,"CREATE TABLE homepage.t_ods_user_action_log( 
+ id varchar NOT NULL, 
+ dept_id varchar NOT NULL, 
+ module_code varchar NOT NULL, 
+ item_id character varying(32 char) NOT NULL, 
+ user_id character varying(32 char) NOT NULL, 
+ action_type character varying(20 char) NOT NULL, 
+ action_time datetime NOT NULL, 
+ dt date, 
+CONSTRAINT ""t_ods_user_action_log_pkey"" PRIMARY KEY (id)
+) 
+;
+
+COMMENT ON TABLE homePage.t_ods_user_action_log IS '用户行为日志表';
+COMMENT ON COLUMN homePage.t_ods_user_action_log.id IS '主键';
+COMMENT ON COLUMN homePage.t_ods_user_action_log.dept_id IS '部门ID';
+COMMENT ON COLUMN homePage.t_ods_user_action_log.module_code IS '模块代码';
+COMMENT ON COLUMN homePage.t_ods_user_action_log.item_id IS '商品ID';
+COMMENT ON COLUMN homePage.t_ods_user_action_log.user_id IS '用户ID';
+COMMENT ON COLUMN homePage.t_ods_user_action_log.action_type IS '行为类型';
+COMMENT ON COLUMN homePage.t_ods_user_action_log.action_time IS '行为发生时间';
+COMMENT ON COLUMN homePage.t_ods_user_action_log.dt IS '分区日期'
+;
+
+
+",2026-03-27 18:01:37,,1,5,table,,,,,,0,,,,,,,,,,,,"{""name"": ""t_ods_user_action_log"", ""check"": null, ""owner"": ""system"", ""indexs"": [{""name"": ""t_ods_user_action_log_pkey"", ""unique"": true, ""columns"": [{""nulls"": ""LAST"", ""colname"": ""id"", ""sortOrder"": ""ASC""}], ""comment"": null, ""clustered"": false, ""isPrimary"": true, ""accessMethod"": ""btree"", ""indconstraint"": null}], ""unique"": null, ""columns"": [{""id"": ""0a0d837c37e147539b3d206ddea212ae"", ""name"": ""id"", ""label"": null, ""scale"": null, ""serial"": false, ""comment"": ""主键"", ""NULLABLE"": false, ""dataType"": ""varchar"", ""hasScale"": false, ""precision"": null, ""defaultRow"": false, ""primaryKey"": true, ""defaultValue"": null, ""hasPrecision"": false, ""fromParentTable"": false}, {""id"": ""718eeeb70a8049d4858161cd50866242"", ""name"": ""dept_id"", ""label"": null, ""scale"": null, ""serial"": false, ""comment"": ""部门ID"", ""NULLABLE"": false, ""dataType"": ""varchar"", ""hasScale"": false, ""precision"": null, ""defaultRow"": false, ""primaryKey"": false, ""defaultValue"": null, ""hasPrecision"": false, ""fromParentTable"": false}, {""id"": ""790e9f33d4fb436194c4c6ee22764031"", ""name"": ""module_code"", ""label"": null, ""scale"": null, ""serial"": false, ""comment"": ""模块代码"", ""NULLABLE"": false, ""dataType"": ""varchar"", ""hasScale"": false, ""precision"": null, ""defaultRow"": false, ""primaryKey"": false, ""defaultValue"": null, ""hasPrecision"": false, ""fromParentTable"": false}, {""id"": ""7ed431bfad454dad94d42f2b8410ae7d"", ""name"": ""item_id"", ""label"": null, ""scale"": null, ""serial"": false, ""comment"": ""商品ID"", ""NULLABLE"": false, ""dataType"": ""varchar"", ""hasScale"": false, ""precision"": 32, ""defaultRow"": false, ""primaryKey"": false, ""defaultValue"": null, ""hasPrecision"": true, ""fromParentTable"": false}, {""id"": ""34847c773c824c52b770c720be9d7cdd"", ""name"": ""user_id"", ""label"": null, ""scale"": null, ""serial"": false, ""comment"": ""用户ID"", ""NULLABLE"": false, ""dataType"": ""varchar"", ""hasScale"": false, ""precision"": 32, ""defaultRow"": false, ""primaryKey"": false, ""defaultValue"": null, ""hasPrecision"": true, ""fromParentTable"": false}, {""id"": ""c44a3acf6a8649308c84c67b08dc93a0"", ""name"": ""action_type"", ""label"": null, ""scale"": null, ""serial"": false, ""comment"": ""行为类型"", ""NULLABLE"": false, ""dataType"": ""varchar"", ""hasScale"": false, ""precision"": 20, ""defaultRow"": false, ""primaryKey"": false, ""defaultValue"": null, ""hasPrecision"": true, ""fromParentTable"": false}, {""id"": ""5390fb54791b4a9e8f572b70cd5b3f5b"", ""name"": ""action_time"", ""label"": null, ""scale"": null, ""serial"": false, ""comment"": ""行为发生时间"", ""NULLABLE"": false, ""dataType"": ""datetime"", ""hasScale"": false, ""precision"": 0, ""defaultRow"": false, ""primaryKey"": false, ""defaultValue"": null, ""hasPrecision"": true, ""fromParentTable"": false}, {""id"": ""bef1dd1eff5c42ea942eef71c851474d"", ""name"": ""dt"", ""label"": null, ""scale"": null, ""serial"": false, ""comment"": ""分区日期"", ""NULLABLE"": true, ""dataType"": ""date"", ""hasScale"": false, ""precision"": 0, ""defaultRow"": false, ""primaryKey"": false, ""defaultValue"": null, ""hasPrecision"": true, ""fromParentTable"": false}], ""primary"": {""name"": ""t_ods_user_action_log_pkey"", ""COMMENT"": null, ""columns"": [""id""], ""DEFERRED"": false, ""DEFERRABLE"": false, ""operationEnum"": 4}, ""foreigin"": null, ""tableSpace"": ""sys_default""}",,,,obj,1,,,

@@ -1,0 +1,33 @@
+13fb77db9c5d44eda0f09ec1492ac6bb,4,functions,业务日志,decision,,,,3ba2d1e8f4414eacb850e95b3358a3e6,ede7d17aa62c46f98e09ce2532db7d47,3,,2026-03-28 18:32:59,,0,,,,,,,1,,,,546508b9842c4e3698a1f2d3ae6fa917,dir,,
+ea0a0d9fd64845f1ab53320f9800c67d,5,functions,test_business_log_processing,decision,,,"[{""paramId"": ""paramId-1"", ""dataType"": ""json"", ""required"": 0, ""paramName"": ""jsonData"", ""paramType"": ""IN""}]",3ba2d1e8f4414eacb850e95b3358a3e6,ede7d17aa62c46f98e09ce2532db7d47,13fb77db9c5d44eda0f09ec1492ac6bb,"CREATE OR REPLACE FUNCTION ""decision"".""test_business_log_processing""(jsonData json) RETURN JSON AS
+/**
+ * @Description 日志数据转换
+ *   1.jsonData为表单提交json对象
+ *   2.类型label_value(name,value)自定义增加日志表单显示字段,name:表单label名称,value:显示值。(适用于表中没有相关字段)
+ * @Param jsonData
+ * @Return JSON
+ */
+declare
+  v_result JSONB;
+  --v_type_val jsonb := jsonb_build_object('1','类型1','2','类型2'); --示例转换数据
+begin
+  /**
+  *示例 json内容自定义修改
+  select row_to_json(t) into v_result FROM (
+    select t1.*,
+          label_value('类型',v_type_val ->> ""type"") as ""typeName""  --新增typeName自定义显示字段
+    from jsonb_to_record(jsonData) as
+    t1 (
+      ""id"" varchar,
+      ""type"" varchar,
+      ""name"" varchar,
+      ""module_code"" varchar
+    )
+    --自定义关联其他表
+    --left join table1 on ....
+  ) t;
+   */
+  --示例 删除不需显示的字段
+  --v_result := v_result - ARRAY['id','create_by','update_by','update_time','process_id','module_code','dept_id'];
+  return v_result;
+end;",2026-03-28 18:32:59,2026-03-28 18:32:59,0,,,,,JSON,,1,,,546508b9842c4e3698a1f2d3ae6fa917,546508b9842c4e3698a1f2d3ae6fa917,obj,,

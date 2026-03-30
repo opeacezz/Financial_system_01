@@ -1,0 +1,11 @@
+{
+	"tables":[
+		"t_ods_user_action_log"
+	],
+	"columns":{
+		"t_ods_user_action_log":"\"id\", \"dept_id\", \"module_code\", \"item_id\", \"user_id\", \"action_type\", \"action_time\", \"dt\""
+	},
+	"index":{
+		"table_1":"t_ods_user_action_log"
+	}
+}

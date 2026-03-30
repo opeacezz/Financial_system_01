@@ -1,0 +1,15 @@
+1,audit_config,audit_config,"{""limit"": 10000, ""interval"": 1, ""enableAudit"": 0}",2026-03-27 14:08:42
+2,audit_log_jobid,,,2026-03-27 14:08:42
+a180b27e2d3f45b6a088da46167fa275,table,ee441f11d1d7414abb35ab9d6e482e0b,"{""auditStatus"": 0, ""auditConvertObject"": ""t_product_detail_business_log_processing""}",2026-03-27 16:02:46
+7efc2152a0934ed7afc16b3ec53af467,table,9f10f2583df74c129669ea5544d7b077,"{""auditStatus"": 0, ""auditConvertObject"": ""t_behavior_stats_business_log_processing""}",2026-03-27 17:50:38
+b3dc9bda86c343ba84064a17cc1216ec,table,e05b29f94fb9447ea9d64e0e9f7abd8f,"{""auditStatus"": 0, ""auditConvertObject"": ""t_ods_user_action_log_business_log_processing""}",2026-03-27 17:51:30
+435b1eb85c174ef093d0de36b3473261,table,6b65fd25a39a4d4b829f71801716fe25,"{""auditStatus"": 0, ""auditConvertObject"": ""t_product_review_business_log_processing""}",2026-03-27 17:38:20
+653256781c914af9ba217bf923f4e007,table,05b15a59ba384b579dfe4e7810747657,"{""auditStatus"": 0, ""auditConvertObject"": ""t_recommend_log_business_log_processing""}",2026-03-28 16:20:10
+e258ed53b2c040b8b0e113920e85aab9,table,c4903ec4a8534c09901a2dc4627d12c8,"{""auditStatus"": 0, ""auditConvertObject"": ""t_recommend_result_business_log_processing""}",2026-03-28 16:22:31
+b0ee91382729476ebb6d0807279400b5,table,20c402802af14532ac0c4b850ecba956,"{""auditStatus"": 0, ""auditConvertObject"": ""t_forecast_config_business_log_processing""}",2026-03-28 16:31:38
+4a1b0797b6e24a70b597abc9b873839c,table,9a8d6997cffa483f8ebb987e7b1b4d5e,"{""auditStatus"": 0, ""auditConvertObject"": ""t_forecast_result_business_log_processing""}",2026-03-28 16:32:07
+c7308da4b7414fc989fab147c78960dd,table,1ab6e4cd3afc4865ac4d6b0adc651694,"{""auditStatus"": 0, ""auditConvertObject"": ""t_rfm_config_business_log_processing""}",2026-03-28 16:32:48
+02c66fcab0b04ce2986f8907fcd821e1,table,238ebb10c9184805a82a646fc8262589,"{""auditStatus"": 0, ""auditConvertObject"": ""t_rfm_customer_score_business_log_processing""}",2026-03-28 16:33:08
+2bf102afbcdd4f438b74afd56350f55d,table,8933228dac9e48d4a5023100edd6b141,"{""auditStatus"": 0, ""auditConvertObject"": ""t_rfm_segment_business_log_processing""}",2026-03-28 16:33:27
+2ba0fb568a3347b9821e8e770207d652,table,54528a12cc3b425d9b3218a84b6000e1,"{""auditStatus"": 0, ""auditConvertObject"": ""test_business_log_processing""}",2026-03-28 18:32:59
+30f9e8f936d14e47a6c7ce96da6cff8e,table,0afcba6428b74e4782c3395c509d75c6,"{""auditStatus"": 0, ""auditConvertObject"": ""t_behavior_log_business_log_processing""}",2026-03-27 17:04:25

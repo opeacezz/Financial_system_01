@@ -1,0 +1,14 @@
+{
+	"tables":[
+		"t_forecast_result",
+		"t_forecast_config"
+	],
+	"columns":{
+		"t_forecast_config":"\"id\", \"dept_id\", \"module_code\", \"config_name\", \"target_type\", \"target_id\", \"horizon_days\", \"model_type\", \"history_days\", \"status\", \"last_run_time\"",
+		"t_forecast_result":"\"id\", \"dept_id\", \"module_code\", \"config_id\", \"forecast_date\", \"target_id\", \"target_name\", \"predicted_sales\", \"confidence_lower\", \"confidence_upper\", \"confidence\", \"predicted_revenue\", \"model_version\", \"run_time\", \"is_holiday\", \"is_promotion\", \"promotion_type\""
+	},
+	"index":{
+		"table_1":"t_forecast_config",
+		"table_2":"t_forecast_result"
+	}
+}

@@ -1,0 +1,16 @@
+{
+	"appName":"商智云策第一版",
+	"appCode":"Financial_system_01",
+	"serverUrl":"http://localhost:54801",
+	"appInfo":{
+		"id":"3ba2d1e8f4414eacb850e95b3358a3e6",
+		"layout":"1",
+		"security":"http",
+		"selectModule":""
+	},
+	"supportVersion":{
+		"createVersion":"v3.2.0",
+		"maxVersion":"v3.2.0",
+		"minVersion":"v3.2.0"
+	}
+}

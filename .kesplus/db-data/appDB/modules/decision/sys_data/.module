@@ -1,0 +1,13 @@
+{
+	"id":"ede7d17aa62c46f98e09ce2532db7d47",
+	"module_name":"决策看板",
+	"module_path":"/decision",
+	"module_code":"decision",
+	"create_time":"2026-03-27T14:54:09",
+	"app_id":"3ba2d1e8f4414eacb850e95b3358a3e6",
+	"type":1,
+	"enabled":1,
+	"charge_by":"546508b9842c4e3698a1f2d3ae6fa917",
+	"sort":3,
+	"parent_id":"0"
+}

@@ -1,0 +1,8 @@
+5e677293023645e0bcb6e1ac34de07cf,33737a818e124152b23a101efd6bbbf4,t_ods_user_action_log,id,varchar,1,主键,id,t,t,t,f,,,2026-03-27 18:04:05,,0
+ebcb61a2025c40e8ab7ea51171c8b9e3,33737a818e124152b23a101efd6bbbf4,t_ods_user_action_log,dept_id,varchar,2,部门ID,deptId,t,t,t,f,,,2026-03-27 18:04:05,,0
+b501c4920267476fa052b414b2b1339e,33737a818e124152b23a101efd6bbbf4,t_ods_user_action_log,module_code,varchar,3,模块代码,moduleCode,t,t,t,f,,,2026-03-27 18:04:05,,0
+d775556412c446bc881c49e01818007d,33737a818e124152b23a101efd6bbbf4,t_ods_user_action_log,item_id,character varying,4,商品ID,itemId,t,t,t,f,,,2026-03-27 18:04:05,,0
+f401b9b38efa4e02a47ba0766c4929ab,33737a818e124152b23a101efd6bbbf4,t_ods_user_action_log,user_id,character varying,5,用户ID,userId,t,t,t,f,,,2026-03-27 18:04:05,,0
+aeff39d1768f46e7a397da34c313fc3e,33737a818e124152b23a101efd6bbbf4,t_ods_user_action_log,action_type,character varying,6,行为类型,actionType,t,t,t,f,,,2026-03-27 18:04:05,,0
+559ea7dde0c34f699d350bb0f6986c0d,33737a818e124152b23a101efd6bbbf4,t_ods_user_action_log,action_time,datetime,7,行为发生时间,actionTime,t,t,t,f,,,2026-03-27 18:04:05,,0
+3f08fc3057094257b27e471761ff9d59,33737a818e124152b23a101efd6bbbf4,t_ods_user_action_log,dt,date,8,分区日期,dt,f,t,t,f,,,2026-03-27 18:04:05,,0

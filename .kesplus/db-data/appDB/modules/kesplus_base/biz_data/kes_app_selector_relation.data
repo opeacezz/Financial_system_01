@@ -1,0 +1,68 @@
+1,所有人,findUser,user,t,0,1,"DECLARE
+	variables$ json := :variables_;
+	ids$ varchar;
+BEGIN
+	 ids$ := '-1';
+	:result_ := ids$;
+END;",所有人,,0,,,,0
+2,当前操作人,currentUser,user,t,0,2,"DECLARE
+	variables$ json := :variables_;
+	ids$ varchar;
+BEGIN
+	 ids$ := ""kesplus_platform"".user('userId');
+	:result_ := ids$;
+END;",当前操作人,,0,,,,0
+3,当前操作人部门,currentUserDept,dept,t,0,3,"DECLARE
+	variables$ json := :variables_;
+	ids$ varchar;
+BEGIN
+	 ids$ := ""kesplus_platform"".user('deptId');
+	:result_ := ids$;
+END;",当前操作人部门,,0,,,,0
+4,当前操作人部门角色,currentUserDeptRole,role,t,0,4,"DECLARE
+	variables$ json := :variables_;
+	ids$ varchar;
+BEGIN
+	 ids$ := ""kesplus_platform"".user('deptId');
+	:result_ := ids$;
+END;",当前操作人部门角色,,0,,,,0
+5,当前操作人部门岗位,currentuserDeptJob,position,t,0,5,"DECLARE
+	variables$ json := :variables_;
+	ids$ varchar;
+BEGIN
+	 ids$ := ""kesplus_platform"".user('deptId');
+	:result_ := ids$;
+END;",当前操作人部门岗位,,0,,,,0
+6,当前操作人上级部门,currentUserSuperDept,dept,t,0,6,"DECLARE
+	variables$ json := :variables_;
+	deptId$ varchar;
+	ids$ varchar;
+BEGIN
+	deptId$ := ""kesplus_platform"".user('deptId');
+	SELECT kt.""pid"" INTO ids$
+	FROM ""kesplus_base"".""kesplus_dept"" kt
+	WHERE kt.""id"" = deptId$;
+	:result_ := ids$;
+END;",当前操作人上级部门,,0,,,,0
+8,当前操作人上级部门岗位,currentuserSuperDeptJob,position,t,0,8,"DECLARE
+	variables$ json := :variables_;
+	deptId$ varchar;
+	ids$ varchar;
+BEGIN
+	deptId$ := ""kesplus_platform"".user('deptId');
+	SELECT kt.""pid"" INTO ids$
+	FROM ""kesplus_base"".""kesplus_dept"" kt
+	WHERE kt.""id"" = deptId$;
+	:result_ := ids$;
+END;",当前操作人上级部门岗位,,0,,,,0
+7,当前操作人上级部门角色,currentUserSuperDeptRole,role,t,0,7,"DECLARE
+	variables$ json := :variables_;
+	deptId$ varchar;
+	ids$ varchar;
+BEGIN
+	deptId$ := ""kesplus_platform"".user('deptId');
+	SELECT kt.""pid"" INTO ids$
+	FROM ""kesplus_base"".""kesplus_dept"" kt
+	WHERE kt.""id"" = deptId$;
+	:result_ := ids$;
+END;",当前操作人上级部门角色,,0,,,,0

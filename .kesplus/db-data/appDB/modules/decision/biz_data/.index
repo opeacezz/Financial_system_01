@@ -1,0 +1,11 @@
+{
+	"tables":[
+		"test"
+	],
+	"columns":{
+		"test":"\"id\", \"module_code\", \"dept_id\", \"price\""
+	},
+	"index":{
+		"table_1":"test"
+	}
+}

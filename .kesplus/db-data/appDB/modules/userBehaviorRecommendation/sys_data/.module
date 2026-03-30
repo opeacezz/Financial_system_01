@@ -1,0 +1,14 @@
+{
+	"id":"f8f0d15599b7469db38612238cf3d79e",
+	"module_name":"用户行为分析与商品推荐",
+	"module_path":"/userBehaviorRecommendation",
+	"module_code":"userBehaviorRecommendation",
+	"remark":"行为分析+推荐引擎",
+	"create_time":"2026-03-28T16:13:41",
+	"app_id":"3ba2d1e8f4414eacb850e95b3358a3e6",
+	"type":1,
+	"enabled":1,
+	"charge_by":"546508b9842c4e3698a1f2d3ae6fa917",
+	"sort":4,
+	"parent_id":"0"
+}

@@ -1,0 +1,14 @@
+{
+	"tables":[
+		"t_recommend_log",
+		"t_recommend_result"
+	],
+	"columns":{
+		"t_recommend_log":"\"id\", \"module_code\", \"dept_id\", \"user_id\", \"scene\", \"request_time\", \"result_count\", \"model_version\", \"duration_ms\", \"client_ip\"",
+		"t_recommend_result":"\"id\", \"module_code\", \"dept_id\", \"log_id\", \"user_id\", \"item_id\", \"rank\", \"score\", \"reason\", \"source\", \"feedback\""
+	},
+	"index":{
+		"table_1":"t_recommend_log",
+		"table_2":"t_recommend_result"
+	}
+}

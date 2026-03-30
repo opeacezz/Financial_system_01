@@ -1,0 +1,20 @@
+{
+	"tables":[
+		"t_behavior_stats",
+		"t_product_review",
+		"t_behavior_log",
+		"t_product_detail"
+	],
+	"columns":{
+		"t_behavior_log":"\"id\", \"module_code\", \"dept_id\", \"user_id\", \"item_id\", \"action_type\", \"action_time\", \"data_date\", \"duration\", \"product_title\", \"product_category\", \"product_brand\", \"product_price\"",
+		"t_behavior_stats":"\"id\", \"dept_id\", \"module_code\", \"stat_date\", \"stat_type\", \"target_id\", \"target_name\", \"click_count\", \"cart_count\", \"order_count\", \"collect_count\", \"unique_users\", \"update_time\"",
+		"t_product_detail":"\"id\", \"module_code\", \"dept_id\", \"item_id\", \"title\", \"pict_url\", \"category_code\", \"category_name\", \"brand_id\", \"brand_name\", \"seller_id\", \"seller_name\", \"price\", \"update_time\"",
+		"t_product_review":"\"id\", \"dept_id\", \"module_code\", \"item_id\", \"rater_uid\", \"feedback\", \"sentiment\", \"update_time\""
+	},
+	"index":{
+		"table_1":"t_product_detail",
+		"table_2":"t_behavior_log",
+		"table_3":"t_product_review",
+		"table_4":"t_behavior_stats"
+	}
+}

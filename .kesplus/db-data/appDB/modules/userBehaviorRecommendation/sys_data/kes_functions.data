@@ -1,0 +1,65 @@
+d56b5eaa06f647119a077c307a5116df,4,functions,业务日志,userBehaviorRecommendation,,,,3ba2d1e8f4414eacb850e95b3358a3e6,f8f0d15599b7469db38612238cf3d79e,3,,2026-03-28 16:20:10,,0,,,,,,,1,,,,546508b9842c4e3698a1f2d3ae6fa917,dir,,
+e4f2ebb26a5e4735b8ea6c41d1af1380,5,functions,t_recommend_log_business_log_processing,userBehaviorRecommendation,,,"[{""paramId"": ""paramId-1"", ""dataType"": ""json"", ""required"": 0, ""paramName"": ""jsonData"", ""paramType"": ""IN""}]",3ba2d1e8f4414eacb850e95b3358a3e6,f8f0d15599b7469db38612238cf3d79e,d56b5eaa06f647119a077c307a5116df,"CREATE OR REPLACE FUNCTION ""userBehaviorRecommendation"".""t_recommend_log_business_log_processing""(jsonData json) RETURN JSON AS
+/**
+ * @Description 日志数据转换
+ *   1.jsonData为表单提交json对象
+ *   2.类型label_value(name,value)自定义增加日志表单显示字段,name:表单label名称,value:显示值。(适用于表中没有相关字段)
+ * @Param jsonData
+ * @Return JSON
+ */
+declare
+  v_result JSONB;
+  --v_type_val jsonb := jsonb_build_object('1','类型1','2','类型2'); --示例转换数据
+begin
+  /**
+  *示例 json内容自定义修改
+  select row_to_json(t) into v_result FROM (
+    select t1.*,
+          label_value('类型',v_type_val ->> ""type"") as ""typeName""  --新增typeName自定义显示字段
+    from jsonb_to_record(jsonData) as
+    t1 (
+      ""id"" varchar,
+      ""type"" varchar,
+      ""name"" varchar,
+      ""module_code"" varchar
+    )
+    --自定义关联其他表
+    --left join table1 on ....
+  ) t;
+   */
+  --示例 删除不需显示的字段
+  --v_result := v_result - ARRAY['id','create_by','update_by','update_time','process_id','module_code','dept_id'];
+  return v_result;
+end;",2026-03-28 16:20:10,2026-03-28 16:20:10,0,,,,,JSON,,1,,,546508b9842c4e3698a1f2d3ae6fa917,546508b9842c4e3698a1f2d3ae6fa917,obj,,
+d537f477966f48f0ad6218e67b7e07b7,5,functions,t_recommend_result_business_log_processing,userBehaviorRecommendation,,,"[{""paramId"": ""paramId-1"", ""dataType"": ""json"", ""required"": 0, ""paramName"": ""jsonData"", ""paramType"": ""IN""}]",3ba2d1e8f4414eacb850e95b3358a3e6,f8f0d15599b7469db38612238cf3d79e,d56b5eaa06f647119a077c307a5116df,"CREATE OR REPLACE FUNCTION ""userBehaviorRecommendation"".""t_recommend_result_business_log_processing""(jsonData json) RETURN JSON AS
+/**
+ * @Description 日志数据转换
+ *   1.jsonData为表单提交json对象
+ *   2.类型label_value(name,value)自定义增加日志表单显示字段,name:表单label名称,value:显示值。(适用于表中没有相关字段)
+ * @Param jsonData
+ * @Return JSON
+ */
+declare
+  v_result JSONB;
+  --v_type_val jsonb := jsonb_build_object('1','类型1','2','类型2'); --示例转换数据
+begin
+  /**
+  *示例 json内容自定义修改
+  select row_to_json(t) into v_result FROM (
+    select t1.*,
+          label_value('类型',v_type_val ->> ""type"") as ""typeName""  --新增typeName自定义显示字段
+    from jsonb_to_record(jsonData) as
+    t1 (
+      ""id"" varchar,
+      ""type"" varchar,
+      ""name"" varchar,
+      ""module_code"" varchar
+    )
+    --自定义关联其他表
+    --left join table1 on ....
+  ) t;
+   */
+  --示例 删除不需显示的字段
+  --v_result := v_result - ARRAY['id','create_by','update_by','update_time','process_id','module_code','dept_id'];
+  return v_result;
+end;",2026-03-28 16:22:32,2026-03-28 16:22:32,0,,,,,JSON,,1,,,546508b9842c4e3698a1f2d3ae6fa917,546508b9842c4e3698a1f2d3ae6fa917,obj,,

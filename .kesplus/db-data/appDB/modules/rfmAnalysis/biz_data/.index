@@ -1,0 +1,17 @@
+{
+	"tables":[
+		"t_rfm_segment",
+		"t_rfm_customer_score",
+		"t_rfm_config"
+	],
+	"columns":{
+		"t_rfm_config":"\"id\", \"dept_id\", \"module_code\", \"config_name\", \"reference_date\", \"segment_count\", \"r_weight\", \"f_weight\", \"m_weight\", \"last_run_time\", \"status\"",
+		"t_rfm_customer_score":"\"id\", \"dept_id\", \"module_code\", \"config_id\", \"customer_id\", \"last_order_date\", \"order_count\", \"total_amount\", \"r_days\", \"r_score\", \"f_score\", \"m_score\", \"rfm_score\", \"segment_code\", \"segment_name\"",
+		"t_rfm_segment":"\"id\", \"dept_id\", \"module_code\", \"config_id\", \"segment_code\", \"segment_name\", \"customer_count\", \"percentage\", \"avg_r_days\", \"avg_order_count\", \"avg_total_amount\", \"total_revenue\", \"characteristics\""
+	},
+	"index":{
+		"table_1":"t_rfm_config",
+		"table_2":"t_rfm_customer_score",
+		"table_3":"t_rfm_segment"
+	}
+}

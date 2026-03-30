@@ -1,0 +1,28 @@
+@use './index.scss' as *;
+
+/* 页面宽度小于768px
+------------------------------- */
+@media screen and (max-width: $sm) {
+	.el-table {
+		min-height: 300px;
+
+		.el-table-fixed-column--left,
+		.el-table-fixed-column--right {
+			right: auto !important;
+			left: auto !important;
+		}
+	}
+
+	.el-pagination {
+		&>* {
+			display: none;
+		}
+
+		.el-pagination__total,
+		.btn-prev,
+		.el-pager,
+		.btn-next {
+			display: inline-flex;
+		}
+	}
+}

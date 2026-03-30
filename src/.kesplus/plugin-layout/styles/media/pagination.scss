@@ -1,0 +1,22 @@
+@use "./index.scss" as *;
+
+/* 页面宽度小于576px
+------------------------------- */
+@media screen and (max-width: $xs) {
+  .el-pager {
+    li {
+      display: none !important;
+      &.is-active {
+        display: block !important;
+      }
+    }
+    .el-pagination__jump {
+      display: none !important;
+    }
+  }
+  // 默认居中对齐
+  .el-pagination,
+  .table-footer {
+    justify-content: flex-end !important;
+  }
+}
