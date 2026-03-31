@@ -1,0 +1,108 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_job" AUTHID CURRENT_USER AS
+	/**
+     * @Description 新增岗位
+     * @param jsonData 岗位信息
+     * @Return 岗位详情
+     */
+    FUNCTION add(jsonData TEXT) RETURN JSON;
+    /**
+     * @Description 删除岗位
+     * @param id 岗位id
+     * @Return boolean
+     */
+    FUNCTION delete(id varchar) RETURN boolean;
+	/**
+     * @Description 修改岗位
+     * @param jsonData 岗位信息
+     * @Return 岗位详情
+     */
+    FUNCTION update(jsonData TEXT) RETURN JSON;
+	/**
+     * @Description 批量删除岗位
+     * @param ids 岗位id 逗号分隔
+     * @Return boolean
+     */
+    FUNCTION delete_batch(ids varchar) RETURN boolean;
+	/**
+     * @Description 岗位详情
+     * @param id 岗位id
+     * @Return 岗位详情
+     */
+    FUNCTION get_job(id varchar) RETURN JSON;
+    /**
+     * @Description 岗位详情
+     * @param id 岗位id
+     * @Return 岗位详情
+     */
+	FUNCTION get_by_id(id varchar) RETURN JSON;
+	/**
+     * @Description 更改岗位状态
+     * @param id 岗位id
+     * @param enabled 岗位状态
+     * @Return boolean
+     */
+	FUNCTION change_job_enabled(id varchar, enabled int) RETURN boolean;
+	/**
+     * @Description 列表查询岗位
+     * @param ids 岗位id 逗号分隔
+     * @param blurry 查询内容
+     * @param jobType 岗位类型
+     * @param enabled 岗位状态
+     * @Return 岗位列表
+     */
+	FUNCTION list_job(ids varchar, blurry varchar, enabled varchar, jobType varchar) RETURN JSON;
+	/**
+     * @Description 分页查询岗位
+     * @param page 当前页
+     * @param size 每页个数
+     * @param blurry 查询内容
+     * @param jobType 工作类型
+     * @param enabled 状态
+     * @Return 岗位列表
+     */
+	FUNCTION page_job(page integer, SIZE integer, blurry varchar, enabled varchar, jobType varchar) RETURN JSON;
+	/**
+     * @Description 新增岗位分配
+     * @param id 岗位id
+     * @param userDeptIds 用户组织id
+     * @Return boolean
+     */
+	FUNCTION add_relation(id varchar, userDeptIds varchar) RETURN boolean;
+	/**
+     * @Description 移除岗位关联
+     * @param id 岗位id
+     * @param userDeptIds 用户组织id
+     * @Return boolean
+     */
+	FUNCTION remove_relation(id varchar, userDeptIds varchar) RETURN boolean;
+	/**
+     * @Description 修改岗位关联
+     * @param id 岗位id
+     * @param userDeptIds 用户组织id
+     * @Return boolean
+     */
+	FUNCTION update_relation(id varchar, userDeptIds varchar) RETURN boolean;
+	/**
+     * @Description 修改岗位关联
+     * @param ids 岗位id
+     * @param deptId 组织id
+     * @param userId 用户id
+     * @Return boolean
+     */
+	FUNCTION update_relation_by_user(userId varchar, deptId varchar, ids varchar) RETURN boolean;
+    /**
+     * @Description 查询岗位列表-根据组织id
+     * @param deptId 组织id
+     * @Return 岗位列表
+     */
+    FUNCTION list_by_dept(deptId varchar) RETURN JSON;
+    /**
+     * @Description 查询岗位分页列表
+     * @param page 当前页
+     * @param size 每页个数
+     * @param jobName 岗位名称
+     * @param deptId 部门id
+     * @Return 分页列表
+     */
+	FUNCTION page_job_by_dept(page integer, SIZE integer, jobName varchar, deptId varchar)RETURN JSON;
+END;

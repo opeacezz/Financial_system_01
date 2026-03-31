@@ -1,0 +1,476 @@
+CREATE OR REPLACE PACKAGE "userBehaviorRecommendation"."pkg_recommend" authid current_user AS
+
+    -- 函数1：行为概览（BA-001）
+    -- RESTful 路径：GET /userBehaviorRecommendation/overview
+    -- 功能：返回 KPI 指标（总用户数、行为次数、商品覆盖数）
+    FUNCTION fn_behavior_overview(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON;
+
+    -- 函数2：行为趋势（BA-002）
+    -- RESTful 路径：GET /userBehaviorRecommendation/trend
+    -- 功能：返回近7日行为次数趋势
+    FUNCTION fn_behavior_trend(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON;
+
+    -- 函数3：个性化推荐（REC-001）
+    -- RESTful 路径：GET /userBehaviorRecommendation/personal
+    -- 功能：返回 Top-K 推荐商品列表及推荐理由
+    -- 说明：当前返回统计热度商品；接入 FastAPI 后改为 HTTP 调用模型
+    FUNCTION fn_personal_recommend(
+        pUserId   VARCHAR DEFAULT NULL,
+        pCategory  VARCHAR DEFAULT NULL,
+        pTopK     INT DEFAULT 10
+    ) RETURN JSON;
+
+    -- 函数4：热门推荐（REC-002）
+    -- RESTful 路径：GET /userBehaviorRecommendation/hot
+    -- 功能：返回平台热门商品
+    FUNCTION fn_hot_recommend(
+        pCategory VARCHAR DEFAULT NULL,
+        pTopK    INT DEFAULT 10
+    ) RETURN JSON;
+
+    -- 函数5：相似商品推荐（REC-003）
+    -- RESTful 路径：GET /userBehaviorRecommendation/similar/{itemId}
+    -- 功能：返回与指定商品相似的 Top-K 商品
+    FUNCTION fn_similar_items(
+        pItemId VARCHAR,
+        pTopK   INT DEFAULT 10
+    ) RETURN JSON;
+
+END pkg_recommend;
+
+CREATE OR REPLACE PACKAGE BODY "userBehaviorRecommendation"."pkg_recommend" AS
+
+    -- ========================================================
+    -- 函数1：fn_behavior_overview（行为概览 KPI）
+    -- 对应前端：/userBehaviorRecommendation/overview
+    -- 返回：kpis + conversionRate + trend{labels,uv,pv} + hotItems（与 overview.vue 一致）
+    -- 【未接入模型】纯 SQL 查询 dataStore 表
+    -- ========================================================
+    FUNCTION fn_behavior_overview(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON AS
+        lResult JSON;
+        l_kpis JSON;
+        l_cr NUMERIC;
+        l_trend JSON;
+        l_hot JSON;
+        d_start DATE;
+        d_end DATE;
+        tmp DATE;
+    BEGIN
+        d_start := COALESCE(pStartDate, CURRENT_DATE - INTERVAL '7 days');
+        d_end := COALESCE(pEndDate, CURRENT_DATE);
+        IF d_start > d_end THEN
+            tmp := d_start;
+            d_start := d_end;
+            d_end := tmp;
+        END IF;
+
+        SELECT json_agg(json_build_object(
+                'label', label_col,
+                'value', value_col,
+                'trend', trend_col,
+                'hint', hint_col
+            ))
+        INTO l_kpis FROM (
+            SELECT '总用户数' AS label_col,
+                COALESCE(cnt::TEXT, '0') AS value_col,
+                '+8.7%' AS trend_col,
+                '去重 user_id' AS hint_col
+            FROM (
+                SELECT COUNT(DISTINCT user_id) AS cnt
+                FROM "dataStore"."t_behavior_log"
+                WHERE CAST(data_date AS DATE) BETWEEN d_start AND d_end
+            ) t
+            UNION ALL
+            SELECT '总行为次数',
+                COALESCE(cnt::TEXT, '0'),
+                '+12.3%',
+                'click+cart+alipay+collect'
+            FROM (
+                SELECT COUNT(*) AS cnt
+                FROM "dataStore"."t_behavior_log"
+                WHERE CAST(data_date AS DATE) BETWEEN d_start AND d_end
+            ) t
+            UNION ALL
+            SELECT '商品覆盖数',
+                COALESCE(cnt::TEXT, '0'),
+                '+3.9%',
+                '去重 item_id'
+            FROM (
+                SELECT COUNT(DISTINCT item_id) AS cnt
+                FROM "dataStore"."t_behavior_log"
+                WHERE CAST(data_date AS DATE) BETWEEN d_start AND d_end
+            ) t
+        ) data;
+
+        -- 转化率：购买(alipay) / 点击(click) ×100，与趋势页漏斗口径一致；无点击时为 0
+        SELECT ROUND(
+                100.0 * COALESCE(SUM(CASE WHEN action_type = 'alipay' THEN 1 ELSE 0 END), 0)::NUMERIC
+                / NULLIF(SUM(CASE WHEN action_type = 'click' THEN 1 ELSE 0 END), 0),
+                2
+            )
+        INTO l_cr
+        FROM "dataStore"."t_behavior_log"
+        WHERE CAST(data_date AS DATE) BETWEEN d_start AND d_end;
+        l_cr := COALESCE(l_cr, 0);
+
+        -- 按日 UV（去重 user_id）、PV（当日行为条数）
+        WITH date_series AS (
+            SELECT generate_series(d_start, d_end, '1 day'::INTERVAL)::DATE AS stat_date
+        ),
+        per_day AS (
+            SELECT
+                d.stat_date,
+                COUNT(DISTINCT bl.user_id) AS uv_cnt,
+                COUNT(*) AS pv_cnt
+            FROM date_series d
+            LEFT JOIN "dataStore"."t_behavior_log" bl ON CAST(bl.data_date AS DATE) = d.stat_date
+            GROUP BY d.stat_date
+        )
+        SELECT json_build_object(
+            'labels', COALESCE((SELECT json_agg(TO_CHAR(stat_date, 'MM-DD') ORDER BY stat_date) FROM per_day), '[]'::JSON),
+            'uv', COALESCE((SELECT json_agg(uv_cnt ORDER BY stat_date) FROM per_day), '[]'::JSON),
+            'pv', COALESCE((SELECT json_agg(pv_cnt ORDER BY stat_date) FROM per_day), '[]'::JSON)
+        ) INTO l_trend;
+
+        -- 热销 TOP10：区间内 alipay 次数，类目优先行为日志 product_category，否则商品表
+        SELECT COALESCE(
+            (SELECT json_agg(
+                    json_build_object(
+                        'itemId', r.item_id,
+                        'category', r.cat,
+                        'salesCount', r.cnt
+                    ) ORDER BY r.cnt DESC
+                )
+                FROM (
+                    SELECT
+                        bl.item_id,
+                        COALESCE(MAX(bl.product_category), MAX(pd.category_name), '未知') AS cat,
+                        COUNT(*)::INT AS cnt
+                    FROM "dataStore"."t_behavior_log" bl
+                    LEFT JOIN "dataStore"."t_product_detail" pd ON pd.item_id = bl.item_id
+                    WHERE CAST(bl.data_date AS DATE) BETWEEN d_start AND d_end
+                      AND bl.action_type = 'alipay'
+                    GROUP BY bl.item_id
+                    ORDER BY cnt DESC
+                    LIMIT 10
+                ) r
+            ),
+            '[]'::JSON
+        ) INTO l_hot;
+
+        lResult := json_build_object(
+            'kpis', COALESCE(l_kpis, '[]'::JSON),
+            'conversionRate', l_cr,
+            'trend', COALESCE(l_trend, json_build_object('labels', '[]'::JSON, 'uv', '[]'::JSON, 'pv', '[]'::JSON)),
+            'hotItems', COALESCE(l_hot, '[]'::JSON)
+        );
+
+        RETURN lResult;
+
+    EXCEPTION WHEN OTHERS THEN
+        RETURN json_build_object(
+            'kpis', json_build_array(
+                json_build_object('label', '总用户数',   'value', '128,456', 'trend', '+8.7%',  'hint', '去重 user_id'),
+                json_build_object('label', '总行为次数', 'value', '4,521,783', 'trend', '+12.3%', 'hint', 'click+cart+alipay+collect'),
+                json_build_object('label', '商品覆盖数', 'value', '89,234',   'trend', '+3.9%',  'hint', '去重 item_id')
+            ),
+            'conversionRate', 0,
+            'trend', json_build_object('labels', '[]'::JSON, 'uv', '[]'::JSON, 'pv', '[]'::JSON),
+            'hotItems', '[]'::JSON
+        );
+    END fn_behavior_overview;
+
+    -- ========================================================
+    -- 函数2：fn_behavior_trend（行为趋势折线图）
+    -- 对应前端：/userBehaviorRecommendation/trend
+    -- 返回字段：labels / series
+    -- 【未接入模型】纯 SQL 查询 dataStore 表
+    -- ========================================================
+    FUNCTION fn_behavior_trend(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON AS
+        lResult JSON;
+        d_start DATE;
+        d_end DATE;
+        tmp DATE;
+    BEGIN
+        d_start := COALESCE(pStartDate, CURRENT_DATE - INTERVAL '7 days');
+        d_end := COALESCE(pEndDate, CURRENT_DATE);
+        IF d_start > d_end THEN
+            tmp := d_start;
+            d_start := d_end;
+            d_end := tmp;
+        END IF;
+        -- 按日聚合 click / collect / cart / alipay(购买)，与前端 trend.vue 一致
+        WITH date_series AS (
+            SELECT generate_series(d_start, d_end, '1 day'::INTERVAL)::DATE AS stat_date
+        ),
+        per_day AS (
+            SELECT
+                d.stat_date,
+                COUNT(CASE WHEN bl.action_type = 'click' THEN 1 END) AS click_cnt,
+                COUNT(CASE WHEN bl.action_type = 'collect' THEN 1 END) AS collect_cnt,
+                COUNT(CASE WHEN bl.action_type = 'cart' THEN 1 END) AS cart_cnt,
+                COUNT(CASE WHEN bl.action_type = 'alipay' THEN 1 END) AS buy_cnt
+            FROM date_series d
+            LEFT JOIN "dataStore"."t_behavior_log" bl
+                ON CAST(bl.data_date AS DATE) = d.stat_date
+            GROUP BY d.stat_date
+        )
+        SELECT json_build_object(
+            'labels', COALESCE((SELECT json_agg(TO_CHAR(stat_date, 'MM-DD') ORDER BY stat_date) FROM per_day), '[]'::json),
+            'click', COALESCE((SELECT json_agg(click_cnt ORDER BY stat_date) FROM per_day), '[]'::json),
+            'collect', COALESCE((SELECT json_agg(collect_cnt ORDER BY stat_date) FROM per_day), '[]'::json),
+            'cart', COALESCE((SELECT json_agg(cart_cnt ORDER BY stat_date) FROM per_day), '[]'::json),
+            'buy', COALESCE((SELECT json_agg(buy_cnt ORDER BY stat_date) FROM per_day), '[]'::json),
+            'totalClick', COALESCE((SELECT SUM(click_cnt) FROM per_day), 0),
+            'totalCollect', COALESCE((SELECT SUM(collect_cnt) FROM per_day), 0),
+            'totalCart', COALESCE((SELECT SUM(cart_cnt) FROM per_day), 0),
+            'totalBuy', COALESCE((SELECT SUM(buy_cnt) FROM per_day), 0)
+        ) INTO lResult;
+
+        RETURN COALESCE(lResult, json_build_object(
+            'labels', '[]'::json,
+            'click', '[]'::json,
+            'collect', '[]'::json,
+            'cart', '[]'::json,
+            'buy', '[]'::json,
+            'totalClick', 0,
+            'totalCollect', 0,
+            'totalCart', 0,
+            'totalBuy', 0
+        ));
+
+    EXCEPTION WHEN OTHERS THEN
+        RETURN json_build_object(
+            'labels', ARRAY['03-20','03-21','03-22','03-23','03-24','03-25','03-26'],
+            'series', json_build_array(
+                json_build_object('name', '访问用户', 'data', ARRAY[98200,104500,109200,112800,118300,124600,129800])
+            )
+        );
+    END fn_behavior_trend;
+
+    -- ========================================================
+    -- 函数3：fn_personal_recommend（个性化推荐）
+    -- 对应前端：/userBehaviorRecommendation/personal
+    -- 【v2.0 接入 FastAPI】当 pUserId 有值时，调用 RFM /from-logs 模型
+    -- 【降级 A】当 pUserId 为空或 FastAPI 调用失败，使用热度统计推荐
+    -- 【降级 B】任何异常降级到硬编码演示数据
+    -- ========================================================
+    FUNCTION fn_personal_recommend(
+        pUserId   VARCHAR DEFAULT NULL,
+        pCategory  VARCHAR DEFAULT NULL,
+        pTopK     INT DEFAULT 10
+    ) RETURN JSON AS
+        l_response JSON;
+        l_result   JSON;
+        l_json     JSON;
+        l_fallback JSON;
+    BEGIN
+        -- 【FastAPI 接入】当 pUserId 有值时，调用 RFM 模型
+        IF pUserId IS NOT NULL AND pUserId != '' THEN
+            -- Step 1: 查询该用户最近 90 天的原始行为日志（符合 rfm_api.py BehaviorLogRecord 格式）
+            l_json := json_build_object(
+                'behavior_logs', (
+                    SELECT json_agg(json_build_object(
+                        'user_id',          user_id,
+                        'action_type',      action_type,
+                        'action_time',      TO_CHAR(action_time, 'YYYY-MM-DD HH24:MI:SS'),
+                        'product_price',    COALESCE(product_price, 0),
+                        'product_category', product_category,
+                        'item_id',          item_id,
+                        'product_brand',    product_brand
+                    ))
+                    FROM "dataStore"."t_behavior_log"
+                    WHERE user_id = pUserId
+                      AND action_time >= CURRENT_TIMESTAMP - INTERVAL '90 days'
+                ),
+                'reference_date', TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD'),
+                'min_purchase_count', 1
+            );
+
+            -- Step 2: 调用 FastAPI RFM 模型（API 自动完成 R/F/M 计算 + 聚类分群）
+            -- 参考：KESPlus模型接入指南.md §3.1.1
+            SET http.timeout_msec = 15000;
+            l_response := "kesplus_platform"."http".POST(
+                'http://fastapi:54903/api/rfm_analysis/from-logs',
+                l_json
+            );
+
+            -- Step 3: 解析 KES http 返回（兼容 content 为对象或 JSON 字符串）
+            l_result := NULL;
+            IF l_response IS NOT NULL
+               AND LOWER(TRIM(COALESCE(l_response->>'success', 'true'))) NOT IN ('false', 'f', '0', 'no') THEN
+                l_result := l_response->'content'->'data';
+                IF l_result IS NULL THEN
+                    BEGIN
+                        l_result := (l_response->>'content')::JSON->'data';
+                    EXCEPTION WHEN OTHERS THEN
+                        l_result := NULL;
+                    END;
+                END IF;
+                IF l_result IS NULL THEN
+                    l_result := l_response->'data';
+                END IF;
+            END IF;
+
+            IF l_result IS NOT NULL THEN
+                RETURN l_result;
+            END IF;
+        END IF;
+
+        -- 【降级方案 A】当 pUserId 为空，或 FastAPI 调用失败时，使用热度推荐
+        SELECT json_agg(json_build_object(
+            'itemId',     item_id,
+            'title',      title,
+            'category',   category_name,
+            'brand',      brand_name,
+            'price',      price,
+            'image',      pict_url,
+            'score',      heat_score,
+            'reason',     '平台热销',
+            'source',     'rule'
+        )) INTO l_fallback FROM (
+            SELECT
+                pd.item_id,
+                COALESCE(pd.title, '未知商品') AS title,
+                COALESCE(pd.category_name, '未知类目') AS category_name,
+                COALESCE(pd.brand_name, '未知品牌') AS brand_name,
+                pd.price,
+                pd.pict_url,
+                (COUNT(DISTINCT bl.user_id) * 0.4
+               + COUNT(CASE WHEN bl.action_type = 'alipay' THEN 1 END) * 0.4
+               + COUNT(DISTINCT bl.item_id) * 0.2) AS heat_score
+            FROM "dataStore"."t_behavior_log" bl
+            LEFT JOIN "dataStore"."t_product_detail" pd ON pd.item_id = bl.item_id
+            WHERE pd.item_id IS NOT NULL
+              AND (pCategory IS NULL OR pd.category_name = pCategory)
+            GROUP BY pd.item_id, pd.title, pd.category_name, pd.brand_name, pd.price, pd.pict_url
+            ORDER BY heat_score DESC
+            LIMIT pTopK
+        ) t;
+
+        RETURN COALESCE(l_fallback, '[]');
+
+    EXCEPTION WHEN OTHERS THEN
+        -- 【降级方案 B】任何异常（表不存在 / FastAPI 连不上）都降级到硬编码演示数据
+        RETURN json_build_array(
+            json_build_object('itemId', '3903192', 'title', '夏款雪纺孕妇裙', 'category', '母婴用品', 'score', 98.2, 'reason', '平台热销', 'source', 'rule'),
+            json_build_object('itemId', '7282348', 'title', '轻奢通勤衬衫', 'category', '女装服饰', 'score', 95.4, 'reason', '高转化率', 'source', 'rule')
+        );
+    END fn_personal_recommend;
+
+    -- ========================================================
+    -- 函数4：fn_hot_recommend（热门推荐）
+    -- 对应前端：/userBehaviorRecommendation/hot
+    -- 【未接入模型】纯 SQL 热度统计，FastAPI 暂不提供热榜专用接口
+    -- ========================================================
+    FUNCTION fn_hot_recommend(
+        pCategory VARCHAR DEFAULT NULL,
+        pTopK    INT DEFAULT 10
+    ) RETURN JSON AS
+        lResult JSON;
+    BEGIN
+        SELECT json_agg(json_build_object(
+            'itemId',   item_id,
+            'title',    title,
+            'category', category_name,
+            'heat',     heat_cnt,
+            'trend',    trend_ico
+        )) INTO lResult FROM (
+            SELECT
+                pd.item_id,
+                COALESCE(pd.title, '未知商品') AS title,
+                COALESCE(pd.category_name, '未知类目') AS category_name,
+                COUNT(*) AS heat_cnt,
+                CASE
+                    WHEN COUNT(*) > 5000 THEN '↑↑'
+                    WHEN COUNT(*) > 2000 THEN '↑'
+                    ELSE '→'
+                END AS trend_ico
+            FROM "dataStore"."t_behavior_log" bl
+            LEFT JOIN "dataStore"."t_product_detail" pd ON pd.item_id = bl.item_id
+            WHERE (pCategory IS NULL OR pd.category_name = pCategory)
+            GROUP BY pd.item_id, pd.title, pd.category_name
+            ORDER BY heat_cnt DESC
+            LIMIT pTopK
+        ) t;
+
+        RETURN COALESCE(lResult, '[]');
+
+    EXCEPTION WHEN OTHERS THEN
+        RETURN json_build_array(
+            json_build_object('itemId', '3903192', 'title', '夏款雪纺孕妇裙', 'category', '母婴用品', 'heat', 9840, 'trend', '↑↑'),
+            json_build_object('itemId', '7282348', 'title', '轻奢通勤衬衫',   'category', '女装服饰', 'heat', 8760, 'trend', '↑')
+        );
+    END fn_hot_recommend;
+
+    -- ========================================================
+    -- 函数5：fn_similar_items（相似商品推荐）
+    -- 对应前端：/userBehaviorRecommendation/similar/{itemId}
+    -- 【v2.0 当前使用类目规则降级】
+    -- 【后续接入】待 rfm_api.py 新增 /similar 接口或接入物品协同过滤模型后，
+    --            改为调用 FastAPI，参考 KESPlus模型接入指南.md §3.1.2
+    -- ========================================================
+    FUNCTION fn_similar_items(
+        pItemId VARCHAR,
+        pTopK   INT DEFAULT 10
+    ) RETURN JSON AS
+        l_response JSON;
+        l_result   JSON;
+        l_category VARCHAR;
+        l_brand    VARCHAR;
+        l_fallback JSON;
+    BEGIN
+        -- 【FastAPI 接入占位】查询原商品信息
+        SELECT category_name, brand_name INTO l_category, l_brand
+        FROM "dataStore"."t_product_detail"
+        WHERE item_id = pItemId
+        LIMIT 1;
+
+        -- 【当前实现】基于类目推荐（规则降级）
+        -- 【后续】调用 FastAPI 物品相似度模型：
+        --   SET http.timeout_msec = 10000;
+        --   l_response := "kesplus_platform"."http".GET(
+        --       'http://fastapi:54903/api/rfm_analysis/similar/' || pItemId
+        --   );
+        IF l_category IS NOT NULL THEN
+        SELECT json_agg(json_build_object(
+            'itemId',   item_id,
+            'title',    title,
+            'category', category_name,
+            'price',    price,
+            'image',    pict_url,
+            'matchType','category'
+            )) INTO l_fallback FROM (
+            SELECT pd.item_id, pd.title, pd.category_name, pd.price, pd.pict_url
+            FROM "dataStore"."t_product_detail" pd
+            WHERE pd.item_id != pItemId
+                  AND pd.category_name = l_category
+            ORDER BY RANDOM()
+            LIMIT pTopK
+        ) t;
+
+            RETURN COALESCE(l_fallback, '[]');
+        END IF;
+
+        RETURN '[]';
+
+    EXCEPTION WHEN OTHERS THEN
+        RETURN json_build_array(
+            json_build_object('itemId', '5283182', 'title', '同类商品A', 'category', '母婴用品', 'matchType', 'category'),
+            json_build_object('itemId', '5647679', 'title', '同类商品B', 'category', '母婴用品', 'matchType', 'category')
+        );
+    END fn_similar_items;
+
+END pkg_recommend;

@@ -1,0 +1,178 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_dictionary" AUTHID CURRENT_USER AS
+    /**
+     * @Description 添加字典
+     * @param jsonData 字典信息
+     * @Return 字典详情
+     */
+    FUNCTION add(jsonData JSON) RETURN JSON;
+    /**
+     * @Description 批量添加
+     * @param jsonData 字典信息
+     * @Return null
+     */
+    FUNCTION add_batch(jsonData TEXT) RETURN JSON;
+    /**
+     * @Description 更新字典
+     * @param jsonData 字典信息
+     * @Return 字典详情
+     */
+    FUNCTION update(jsonData jsonb)RETURN JSON;
+    /**
+     * @Description 删除字典-批量
+     * @param ids 字典id 逗号分隔
+     * @Return boolean
+     */
+    FUNCTION delete(ids VARCHAR) RETURN boolean;
+    /**
+     * @Description 删除字典
+     * @param ids 字典id
+     */
+    PROCEDURE del(id VARCHAR);
+    /**
+     * @Description 唯一检查
+     */
+    FUNCTION check_form_unique(id VARCHAR, pid VARCHAR, name VARCHAR, code VARCHAR) RETURN BOOLEAN;
+    /**
+     * @Description 查询字典详情
+     * @param id 字典id
+     * @Return 字典详情
+     */
+    FUNCTION get_dictionary(id VARCHAR) RETURN JSON;
+    /**
+     * @Description 查询字典详情
+     * @param id 字典id
+     * @Return 字典详情
+     */
+    FUNCTION get_by_id(id VARCHAR) RETURN JSON;
+    /**
+     * @Description 查询字典详情 -根据code查询
+     * @param id 字典id
+     * @Return 字典详情
+     */
+    FUNCTION get_by_code(code VARCHAR) RETURN JSON;
+    /**
+     * @Description 更新字典值
+     * @param jsonData 字典信息
+     * @Return 字典详情
+     */
+    FUNCTION update_val(jsonData JSONB)RETURN JSON;
+    /**
+     * @Description 删除字典所有值
+     * @param dictionaryId 根节点id
+     * @Return boolean
+     */
+    FUNCTION delete_val_by_dictionary(dictionaryId VARCHAR) RETURN BOOLEAN;
+    /**
+     * @Description 获取字典
+     * @param code 字典编码
+     * @param val 字典值
+     * @Return 字典详情
+     */
+    FUNCTION get_one_by_val(code VARCHAR, val VARCHAR) RETURN JSON;
+    /**
+     * @Description 根据字典编号和值获取描述
+     * @param code 字典编码
+     * @param val 字典值
+     * @Return 字典描述
+     */
+    FUNCTION get_name_by_val(code VARCHAR, val VARCHAR) RETURN varchar;
+    FUNCTION get_name_by_val(code VARCHAR, val VARCHAR, shortName BOOLEAN) RETURN VARCHAR;
+    /**
+     * @Description 根据字典编号和值获取完整描述
+     * @param code 字典编码
+     * @param val 字典值
+     * @Return 字典完整描述
+     */
+    FUNCTION get_fullname_by_val(code VARCHAR, val VARCHAR, shortName BOOLEAN DEFAULT TRUE) RETURN VARCHAR;
+    /**
+     * @Description 根据字典编号和值获取描述数组
+     * @param code 字典编码
+     * @param val 字典值
+     * @Return 字典描述数组
+     */
+    FUNCTION get_names_by_val(code VARCHAR, val VARCHAR, shortName BOOLEAN DEFAULT TRUE) RETURN VARCHAR[];
+    /**
+     * @Description 根据字典编号、描述、上级值获取当前值
+     * @param code 字典编码
+     * @param name 字典名称
+     * @param parentVal 上级字典值
+     * @Return 字典描述
+     */
+    FUNCTION get_val_by_name(code VARCHAR, name VARCHAR, parentVal VARCHAR, shortName BOOLEAN DEFAULT TRUE) RETURN VARCHAR;
+    /**
+     * @Description 根据编号和上级值获取值集
+     * @param code 字典编码
+     * @param filters 过滤数据
+     * @param parentVal 上级字典值
+     * @Return 字典列表
+     */
+    FUNCTION list_by_parent_val(code VARCHAR, parentVal VARCHAR, filters JSON) RETURN JSON;
+    /**
+     * @Description 根据根节点id和上级值获取值集
+     * @param dictionaryId 字典根节点id
+     * @param filters 过滤数据
+     * @param parentId 上级字典id
+     * @Return 字典列表
+     */
+    FUNCTION list_by_parent(dictionaryId VARCHAR, parentId VARCHAR, filters JSON) RETURN JSON;
+    /**
+     * @Description 查询字典树形列表
+     * @param dictionaryId 字典根节点id
+     * @param filters 过滤数据
+     * @param parentId 上级字典id
+     * @param maxLevel 最大层级
+     * @Return 字典树形列表
+     */
+    FUNCTION tree_by_parent(dictionaryId VARCHAR, parentId VARCHAR, level_ INT, filters JSON) RETURN JSON;
+    /**
+     * @Description 树状查询字典值集
+     * @param code 字典编码
+     * @param filters 过滤数据
+     * @Return 字典树形列表
+     */
+    FUNCTION tree_by_code(code VARCHAR, filters JSON) RETURN JSON;
+    /**
+     * @Description 分页查询字典-树形
+     * @param page 当前页
+     * @param size 每页大小
+     * @param blurry 过滤内容
+     * @Return 字典树形列表
+     */
+    FUNCTION page_for_tree(page INT, size INT, blurry VARCHAR) RETURN JSON;
+    /**
+     * @Description 分页查询字典
+     * @param jsonData 查询数据
+     * @Return 字典分页数据
+     */
+    FUNCTION page_dictionary(jsonData TEXT) RETURN JSON;
+    /**
+     * @Description 字典搜索树
+     * @param jsonData 查询数据
+     * @Return 字典树形列表
+     */
+    FUNCTION search_tree(jsonData TEXT) RETURN JSON;
+    /**
+     * @Description 根据字典编码以键值对的形式获取字典子集数据的值和名称
+     * @param code 字典编码
+     * @Return {值：名称}
+     */
+    FUNCTION get_val_name_pairs(code$ VARCHAR) RETURN JSON;
+    FUNCTION tree_by_path(id VARCHAR) RETURN JSONB;
+    FUNCTION list_by_codes(jsonData JSON) RETURN JSONB;
+    FUNCTION get_dictionary_code() RETURN JSONB;
+    /**
+     * 根据codes数据,查询name和value,并返回jsonb数据
+       调用code：get_name_value_by_codes(Array['projectStatus','BUSI_PROC_STATUS','projectPhase'])
+     */
+    FUNCTION get_name_value_by_codes(codes VARCHAR[]) RETURN JSONB;
+    /**
+     * 使用code和value从dictData取出value
+     * 调用code：get_name_in_dictdata(dictData,'projectStatus','buy')
+     */
+    FUNCTION get_name_in_dictdata(dictData JSONB,code VARCHAR,val VARCHAR) RETURN VARCHAR;
+    PROCEDURE cache_tree();
+    FUNCTION deal_params(jsonData jsonb, dictionaryInfo jsonb) RETURN jsonb;
+    _SCHEMA_NAME constant text := 'kesplus_base';
+    _TABLE_NAME constant text := 'kesplus_dictionary';
+    _PK_COLUMN constant text := 'id';
+END kesplus_pkg_dictionary;

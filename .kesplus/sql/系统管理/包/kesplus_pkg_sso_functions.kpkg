@@ -1,0 +1,27 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_sso_functions" AUTHID CURRENT_USER AS
+	 /**
+     * @Description 加密数据使用base64格式解密
+     * @param resourceCode 第三方平台编码
+     * @param accessToken token
+     * @param ssoData 请求数据
+     * @param res 解密结果
+     */
+	PROCEDURE base64_decrypt_from(resourceCode text, accessToken text, ssoData INOUT text, res OUT jsonb);
+	/**
+     * @Description 使用base64格式加密
+     * @param resourceCode 第三方平台编码
+     * @param encryptToken 加密token
+     * @param ssoResult 加密后数据
+     */
+	PROCEDURE base64_encrypt_to(resourceCode text, ssoResult INOUT text, encryptToken OUT text) ;
+    /**
+     * @Description 请求数据解密
+     * @param ssoData 解密数据
+     */
+	PROCEDURE decrypt_sso_data(ssoData INOUT text);
+    /**
+     * @Description 返回数据加密
+     * @param ssoResult 加密后数据
+     */
+	PROCEDURE encrypt_sso_result(ssoResult INOUT text);
+END;

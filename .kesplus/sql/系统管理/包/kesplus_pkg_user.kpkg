@@ -1,0 +1,235 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_user" AUTHID CURRENT_USER AS
+    /**
+     * @Description 新增用户
+     * @param jsonData 用户信息
+     * @Return 返回用户详情
+     */
+    FUNCTION add(jsonData text) return JSON;
+    /**
+     * @Description 删除用户
+     * @param id 用户id
+     * @Return 无
+     */
+    FUNCTION delete(id varchar) RETURN boolean;
+    /**
+     * @Description 更新用户
+     * @param jsonData 用户信息
+     * @Return 返回用户详情
+     */
+    FUNCTION update(jsonData text) RETURN JSON;
+    /**
+     * @Description 根据用户id获取用户信息
+     * @param id 用户id
+     * @param deptId 组织id
+     * @Return 返回用户详情
+     */
+    FUNCTION get_user(id varchar, deptId varchar DEFAULT NULL) RETURN JSON;
+     /**
+     * @Description 根据id查询用户详情
+     * @param id 用户id
+     * @Return 返回用户详情
+     */
+    FUNCTION get_by_id(id varchar) RETURN JSON;
+    /**
+     * @Description 根据用户名查询用户详情
+     * @param username 用户名
+     * @Return 返回用户详情
+     */
+    FUNCTION get_by_username(username varchar) RETURN JSON;
+    /**
+     * @Description 根据用户id和组织id删除用户
+     * @param id 用户id
+     * @param deptId 部门id
+     * @Return boolean
+     */
+    FUNCTION delete_user_dept(id varchar, deptId varchar) RETURN boolean;
+    /**
+     * @Description 设置默认组织
+     * @param id 用户id
+     * @param deptId 部门id
+     * @Return boolean
+     */
+    FUNCTION set_default_dept(id varchar, deptId varchar)RETURN boolean;
+    /**
+     * @Description 设置登录默认组织
+     * @param id 用户id
+     * @param deptId 部门id
+     * @Return boolean
+     */
+    FUNCTION set_login_dept(id varchar, deptId varchar)RETURN boolean;
+    /**
+     * @Description 用户分页查询-根据组织id
+     * @param page 当前页
+     * @param size 每页个数
+     * @param blurry 查询内容
+     * @param enabled 启用状态
+     * @param orderColumns 排序数据
+     * @param deptId 部门id
+     * @Return 用户信息列表
+     */
+    FUNCTION page_dept_user(page integer, SIZE integer, blurry varchar, enabled int, CASCADE boolean, deptId varchar, params json, orderColumns varchar, deptCodes text)RETURN JSON;
+     /**
+     * @Description 用户分页查询-用户选择器
+     * @param page 当前页
+     * @param size 每页个数
+     * @param blurry 查询内容
+     * @param deptId 部门id
+     * @Return 用户信息列表
+     */
+    FUNCTION page_selector_dept_user(page integer, SIZE integer, blurry varchar, deptId varchar, deptCodes text)RETURN JSON;
+    /**
+     * @Description 用户列表查询
+     * @param username 用户名
+     * @param deptId 部门id
+     * @Return 用户信息列表
+     */
+    FUNCTION list_user(username varchar, deptId varchar)RETURN JSON;
+    /**
+     * @Description 重置密码
+     * @param id 用户id
+     * @param pwd 新密码
+     * @Return boolean
+     */
+    FUNCTION reset_password(id varchar, pwd varchar)RETURN boolean;
+    /**
+     * @Description 更新密码
+     * @param oldPwd 旧密码
+     * @param pwd 新密码
+     * @Return boolean
+     */
+    FUNCTION update_password(oldPwd varchar, pwd varchar)RETURN boolean;
+    /**
+     * @Description 更新手机号
+     * @param phone 手机号
+     * @param pwd 密码
+     * @Return boolean
+     */
+    FUNCTION update_phone(pwd varchar, phone varchar)RETURN boolean;
+    /**
+     * @Description 更新邮箱
+     * @param email 邮箱
+     * @param pwd 密码
+     * @Return boolean
+     */
+    FUNCTION update_email(pwd varchar, email varchar)RETURN boolean;
+    /**
+     * @Description 用户登录
+     * @param uuid 验证码key
+     * @param captchaValue 验证码值
+     * @param username 用户名
+     * @param password 密码
+     * @param email 邮箱
+     * @param isRememberMe 是否记住
+     * @Return token、用户信息
+     */
+    FUNCTION login(uuid varchar, captchaValue varchar, username varchar, password varchar, isRememberMe varchar) RETURN JSON;
+    /**
+     * @Description 内部用户登录
+     * @param username 用户名
+     * @param expireDay 超时时间
+     */
+    FUNCTION login(username varchar, expireDay int) RETURN JSON;
+    /**
+     * @Description ldap登录
+     * @param username 用户名
+     * @param password 密码
+     * @Return token、用户信息
+     */
+    FUNCTION login_ldap(username varchar, password varchar, uuid varchar, captchaValue varchar) RETURN JSON;
+    /**
+     * @Description 变更登录组织
+     * @param deptId 组织id
+     * @Return token、用户信息
+     */
+    FUNCTION change_login_dept(deptId varchar) RETURN JSON;
+    /**
+     * @Description 获取用户token信息
+     * @param deptId 组织id
+     * @Return token、用户信息
+     */
+    FUNCTION user_login(userId varchar, deptId varchar DEFAULT NULL) RETURN JSON;
+    /**
+     * @Description 内部用户登录
+     * @param username 用户名
+     * @param expireDay 超时时间
+     */
+    FUNCTION login_by_token() RETURN JSON;
+    /**
+     * @Description 内部用户登录
+     * @param username 用户名
+     * @param expireDay 超时时间
+     */
+    FUNCTION login_sso(username varchar, deptCode varchar) RETURN JSON;
+    /**
+     * @Description 变更用户状态
+     * @param deptId 组织id
+     * @param enabled 状态
+     * @param id 用户id
+     * @Return token、用户信息
+     */
+    FUNCTION change_user_enabled(id varchar, deptId varchar, enabled int) RETURN boolean;
+    /**
+     * @Description 变更用户状态
+     * @param deptId 组织id
+     * @param enabled 状态
+     * @param id 用户id
+     * @Return token、用户信息
+     */
+    FUNCTION add_user_roles(id varchar, deptId varchar, roleIds varchar) RETURN boolean;
+    /**
+     * @Description 用户锁定检查
+     * @param _username 用户名
+     */
+    procedure check_lock(_username varchar) ;
+    function lock_user(userName varchar,isLock boolean,increment int default 100) return int;
+    /**
+     * @Description 批量插入用户信息
+     * @param jsonData 用户信息
+     * @Return 插入统计数据
+     */
+    FUNCTION batch_insert_user(jsonData text) return json;
+    /**
+     * @Description 根据当前部门id查询用户
+     * @param userJson 用户信息
+     * @Return user信息
+     */
+    FUNCTION get_user_top_dept(userJson json) RETURN varchar;
+    /**
+     * @Description 获取用户角色id
+     * @param userId 用户id
+     * @param deptId 组织id
+     * @param tenantId 租户id
+     * @Return 角色id
+     */
+    FUNCTION get_user_role_ids(userId varchar, deptId varchar, tenantId varchar) RETURN varchar[];
+    /**
+     * @Description 获取用户角色版本
+     * @param userId 用户id
+     * @param deptId 组织id
+     * @Return 角色版本
+     */
+    FUNCTION get_user_role_version(userId varchar, deptId varchar) RETURN varchar;
+    /**
+     * @Description 获取用户分页列表-根据组织id
+     * @param page 当前页
+     * @param size 每页大小
+     * @param deptId 组织id
+     * @param realName 用户姓名
+     * @Return 用户列表
+     */
+    FUNCTION page_user_by_dept(page integer, SIZE integer, realName varchar, deptId varchar)RETURN JSON;
+    /**
+     * @Description 根据组织id获取用户列表
+     * @param pid 组织id
+     * @Return 用户列表
+     */
+    FUNCTION get_child_dept_user(pid varchar) RETURN JSON;
+    /**
+     * @Description 根据用户id获取用户列表
+     * @param ids 用户id 逗号分隔
+     * @Return 用户列表
+     */
+    FUNCTION get_users_detail(ids varchar) RETURN JSON;
+    FUNCTION list_users_by_dept_id(deptId varchar) RETURN JSON;
+    LOGIN_ERROR_COUNT int := 5;
+END;

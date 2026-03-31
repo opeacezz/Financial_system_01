@@ -1,0 +1,40 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_policy" AUTHID CURRENT_USER AS
+	/**
+     * @Description 查询策略详情
+     * @param id 策略id
+     * @Return 策略详情
+     */
+	FUNCTION get(id TEXT) RETURN JSONB;
+	/**
+     * @Description 查询策略下级列表--懒加载
+     * @param parentId 策略id
+     * @param objType 节点类型
+     * @Return 策略列表
+     */
+	FUNCTION list_children(parentId TEXT, objType TEXT) RETURN jsonb;
+	/**
+     * @Description 获取当前模块数据,tree状数据返回
+     * @param moduleId 模块id
+     * @Return 策略tree状数据
+     */
+	FUNCTION tree(moduleId TEXT) RETURN jsonb;
+	/**
+     * @Description 获取所有模块数据,tree状数据返回
+     * @Return 策略tree状数据
+     */
+	FUNCTION tree_all() RETURN jsonb;
+    /**
+     * @Description 查询策略参数定义-分页数据
+     * @param page 当前页
+     * @param size 每页个数
+     * @param blurry 查询内容
+     * @Return 策略定义列表
+     */
+	FUNCTION page_policy_param_define(page integer, size integer, blurry text) RETURN JSONB;
+    /**
+     * @Description 保存策略参数定义
+     * @param jsonData 策略信息
+     * @Return 策略定义id
+     */
+	FUNCTION save_policy_param_define(jsonData text) RETURN jsonb;
+END;

@@ -1,0 +1,101 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_sso" AUTHID CURRENT_USER AS
+    /**
+     * @Description 新增配置
+     * @param jsonData 配置信息
+     * @Return 配置详情
+     */
+	FUNCTION add(jsonData text) RETURN JSONB ;
+    /**
+     * @Description 修改配置
+     * @param jsonData 配置信息
+     * @Return 配置详情
+     */
+	FUNCTION update(jsonData text)RETURN JSONB ;
+    /**
+     * @Description 删除配置
+     * @param id 配置id
+     * @Return boolean
+     */
+	FUNCTION delete(id text) RETURN boolean;
+    /**
+     * @Description 获取配置
+     * @param id 配置id
+     * @Return 配置信息
+     */
+	FUNCTION get_sso_config(id text) RETURN JSONB;
+    /**
+     * @Description 配置详情
+     * @param id 配置id
+     * @Return 配置详情
+     */
+	FUNCTION get_by_id(id text) RETURN JSONB;
+    /**
+     * @Description 列表查询配置
+     * @param blurry 查询内容
+     * @param type 类型
+     * @param enabled 状态
+     * @param page 当前页
+     * @param size 每页个数
+     * @Return 岗位列表
+     */
+	FUNCTION page_sso_config(page int, SIZE int, blurry text, TYPE int, enabled int) RETURN JSONB;
+    /**
+     * @Description 使用base64格式解密
+     * @param resourceCode 第三方平台编码
+     * @param encryptToken 加密token
+     * @Return 解密数据
+     */
+	FUNCTION decrypt_from_token(resourceCode text, accessToken text) RETURN JSONB;
+    /**
+     * @Description 加密数据使用base64格式解密
+     * @param resourceCode 第三方平台编码
+     * @param accessToken token
+     * @param ssoData 请求数据
+     * @param res 解密结果
+     */
+	PROCEDURE decrypt_from(resourceCode text, accessToken text, ssoData INOUT text, res OUT jsonB);
+    /**
+     * @Description 使用base64格式加密
+     * @param resourceCode 第三方平台编码
+     * @param 加密后数据
+     */
+	FUNCTION encrypt_to_token(resourceCode text) RETURN text;
+    /**
+     * @Description 使用base64格式加密
+     * @param resourceCode 第三方平台编码
+     * @param encryptToken 加密token
+     * @param ssoResult 加密后数据
+     */
+	PROCEDURE encrypt_to(resourceCode text, ssoResult INOUT text, encryptToken OUT text);
+    /**
+     * @Description 变更配置状态
+     * @param resourceCode 第三方平台编码
+     * @param encryptToken 加密token
+     * @Return 解密数据
+     */
+	FUNCTION change_sso_enabled(id text, enabled int) RETURN boolean;
+    /**
+     * @Description 获取模式名
+     * @Return 模式数组
+     */
+	FUNCTION list_schemas() RETURN text[];
+    /**
+     * @Description 获取模式下包名
+     * @param schemaName 模式名
+     * @param configType 配置类型
+     * @Return 包名数组
+     */
+	FUNCTION list_packages(schemaName text, configType int) RETURN text[];
+    /**
+     * @Description 获取包下的函数或存储过程
+     * @param schemaName 模式名
+     * @param configType 配置类型
+     * @param packageName 包名
+     * @Return 函数名数组
+     */
+	FUNCTION list_functions(schemaName text, packageName text, configType int) RETURN text[];
+    /**
+     * @Description 数据唯一校验
+     */
+	PROCEDURE check_unique(beanObj JSONB, TYPE int DEFAULT 0);
+END;

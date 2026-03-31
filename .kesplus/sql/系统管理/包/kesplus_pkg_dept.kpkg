@@ -1,0 +1,107 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_dept" AUTHID CURRENT_USER AS
+     /**
+     * @Description 组织新增
+     * @param jsonData 组织信息
+     * @Return 组织详情
+     */
+    FUNCTION add(jsonData text) return JSON;
+    /**
+    * @Description 组织删除
+    * @param id 组织id
+    */
+    PROCEDURE delete(id varchar);
+    /**
+     * @Description 更新组织信息
+     * @param jsonData 组织信息
+     * @Return 组织详情
+     */
+    FUNCTION update(jsonData text) return JSON;
+    /**
+     * @Description 根据id更新组织信息
+     * @param jsonData 组织信息
+     * @Return 组织详情
+     */
+    FUNCTION get_by_id(id varchar) RETURN JSON;
+    /**
+     * @Description 修改组织上级组织
+     * @param newPid 新父级id
+     * @param id 组织id
+     * @Return boolean
+     */
+    FUNCTION move_dept(newPid varchar, id varchar) RETURN boolean;
+    /**
+     * @Description 组织关联用户
+     * @param uid 用户id
+     * @param id 组织id
+     * @Return boolean
+     */
+    FUNCTION add_dept_user(id varchar, uid varchar) RETURN boolean;
+    /**
+     * 获取组织,部门管理模块用
+     * 若deptName有值,则筛选整个树,
+     * 否则,为懒加载,即,获取当前pid的子组织
+     */
+    FUNCTION dept_trees(pid varchar, deptName varchar,status SMALLINT, deptCodes TEXT, enabled SMALLINT) RETURN JSON;
+    /**
+     * 获取组织,弹窗用
+     * 若deptName有值,则筛选整个树,
+     * 否则,为懒加载,即,获取当前pid的子组织
+     */
+    FUNCTION dept_tree_component(pid varchar, deptName varchar) RETURN JSON;
+    /**
+     * 获取组织
+     * 若deptName有值,则筛选整个树,
+     * 否则,为懒加载,即,获取当前pid的子组织
+     */
+    FUNCTION tree_dept_lazy(pid varchar, deptName varchar) RETURN JSON;
+    /**
+     * @Description 通过组织名称筛选,或者组织树
+     * @param enabled 状态
+     * @param deptName 组织名称
+     * @Return 组织详情
+     */
+    FUNCTION get_dept_by_name(enabled varchar, deptName varchar) RETURN JSON;
+    /**
+     * @Description 获取当前关联组织
+     * @param id 状态
+     * @param deptName 组织名称
+     * @param enabled 状态
+     * @Return 组织树形列表
+     */
+    FUNCTION tree_current_cascade_dept(jsonData jsonb) RETURN JSON;
+    /**
+     * @Description 获取树形列表
+     * @param ids 组织id 多个 逗号分隔
+     * @param id 组织id
+     * @Return 组织树形列表
+     */
+    FUNCTION tree_part(id text, ids TEXT[]) RETURN JSON;
+    /**
+     * @Description 获取当前父级id的子组织,可以通过状态筛选
+     * @param enabled 状态
+     * @param id 组织id
+     * @Return 组织列表
+     */
+    FUNCTION list_current_children (id varchar, enabled varchar, deptCodes TEXT) RETURN JSON;
+    /**
+     * @Description 修改组织状态,启用/停用
+     * @param enabled 状态
+     * @param id 组织id
+     * @Return boolean
+     */
+    FUNCTION change_dept_enabled(id varchar, enabled int) RETURN boolean;
+    /**
+     * @Description 获取组织详细信息
+     * @param deptId 组织id
+     * @Return 详细信息
+     */
+    FUNCTION get_company(deptId varchar) RETURN JSON;
+    /**
+     * @Description LDAP导入逻辑
+     * @param jsonData 导入数据
+     * @Return 导入计数
+     */
+    FUNCTION batch_insert_dept(jsonData text) return json;
+    FUNCTION tree_charge_dept_by_user_id (v_user_id varchar) RETURN JSONB;
+    FUNCTION list_dept_root_by_manager (managerUserId varchar) RETURNS varchar[];
+END;

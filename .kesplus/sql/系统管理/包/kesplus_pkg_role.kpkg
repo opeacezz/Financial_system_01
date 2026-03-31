@@ -1,0 +1,138 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_role" AUTHID CURRENT_USER AS
+    /**
+     * @Description 添加角色
+     * @param jsonData 角色数据
+     * @Return 角色详情
+     */
+	FUNCTION add(jsonData text) RETURN jsonb;
+    /**
+     * @Description 删除角色
+     * @param id 角色id
+     * @Return boolean
+     */
+    FUNCTION delete(id text) RETURN boolean;
+    /**
+     * @Description 更新角色
+     * @param jsonData 角色数据
+     * @Return 角色详情
+     */
+    FUNCTION update(jsonData text) RETURN jsonb;
+    /**
+     * @Description 更新详情
+     * @param id 角色id
+     * @Return 角色详情
+     */
+    FUNCTION get(id text) RETURN jsonb;
+    /**
+     * @Description 更新详情
+     * @param id 角色id
+     * @Return 角色详情
+     */
+    FUNCTION get_with_auth(id text) RETURN jsonb;
+    /**
+     * @Description 模块授权
+     * @param jsonData 角色数据
+     * @Return boolean
+     */
+    FUNCTION grant_auth(jsonData TEXT) RETURN boolean;
+    /**
+     * @Description 用户授权
+     * @param id 角色id
+     * @param users 用户信息
+     * @Return boolean
+     */
+    FUNCTION grant_user(id TEXT, users jsonb) RETURN boolean;
+    /**
+     * @Description 取消用户授权
+     * @param id 角色id
+     * @param userId 用户id
+     * @param deptId 组织id
+     */
+    PROCEDURE revoke_user_role(id text, userId text, deptId text);
+    /**
+     * @Description 根据角色,查询当前角色关联的用户
+     * @name "kesplus_base"."kesplus_pkg_role".list_user_by_role
+     * @Examples select "kesplus_base"."kesplus_pkg_role".list_user_by_role(roleId, blurry, deptId);
+     * @param roleId IN TEXT 当前角色ID
+     * @param blurry IN TEXT 筛选字段,包括用户名、姓名、手机号
+     * @param deptId IN TEXT 筛选字段,部门ID
+     * @return JSONB 用户信息
+     */
+    FUNCTION list_user_by_role(roleId TEXT, blurry TEXT, deptId TEXT) RETURN JSONB;
+    /**
+     * @Description 用户分页列表-根据角色
+     * @param page 当前页
+     * @param size 每页个数
+     * @param blurry 查询内容
+     * @param roleId 角色id
+     * @param deptId 部门id
+     * @Return 用户信息列表
+     */
+    FUNCTION page_user_by_role(page integer, SIZE integer, roleId TEXT, blurry TEXT, deptId TEXT) RETURN JSONB;
+    /**
+     * @Description 角色分页列表-根据组织
+     * @param page 当前页
+     * @param size 每页个数
+     * @param roleName 角色名称
+     * @param deptId 部门id
+     * @Return 角色信息列表
+     */
+    FUNCTION page_role_by_dept(page integer, SIZE integer, roleName TEXT, deptId TEXT)RETURN JSONB;
+    /**
+     * @Description 查询所有角色
+     * @Return 角色列表
+     */
+    FUNCTION list_all_roles() RETURN jsonb;
+    /**
+     * @Description 获取当前用户角色
+     * @Return 角色编码
+     */
+    FUNCTION get_current_role_codes() RETURN TEXT;
+    /**
+     * @Description 角色分页列表
+     * @param page 当前页
+     * @param size 每页个数
+     * @param blurry 查询内容
+     * @Return 角色列表
+     */
+    FUNCTION page(page integer, SIZE integer, blurry TEXT) RETURN JSONB;
+	/**
+     * @Description 下级角色列表-懒加载
+     * @param parentId 上级角色id
+     * @param objType 节点类型
+     * @Return 角色列表
+     */
+	FUNCTION list_children(parentId TEXT, objType TEXT) RETURN jsonb;
+	/**
+     * @Description 获取当前模块数据,tree状数据返回
+     * @param moduleId 模块id
+     * @Return 角色树形列表
+     */
+	FUNCTION tree(moduleId TEXT) RETURN jsonb;
+	/**
+     * @Description 获取所有模块数据,tree状数据返回
+     * @Return 角色树形列表
+     */
+	FUNCTION tree_all() RETURN jsonb;
+	/**
+     * @Description 获取所有模块数据,tree状数据返回
+     * @Return 角色树形列表
+     */
+	FUNCTION tree_built_in_role(parentId varchar) RETURN jsonb;
+    /**
+	 * 树状查询所有内置角色
+     */
+	FUNCTION tree_all_inner_role() RETURN jsonb;
+	/**
+         * @Description 通过角色名称查询内置角色名称列表
+         * @param id 角色IDs
+         * @Return 角色名称列表
+         */
+    FUNCTION get_roles_by_ids(roleIds jsonb) RETURN jsonb;
+    /**
+     * @Description 去除json中指定的kv
+     */
+	Function remove_keys_recursive(input_jsonb jsonb) RETURN jsonb;
+	FUNCTION tree_classify() RETURN jsonb;
+	FUNCTION roles_and_policies(schemaName varchar, tableName varchar, columnName varchar) RETURN jsonb;
+end kesplus_pkg_role;

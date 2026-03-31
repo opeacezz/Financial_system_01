@@ -1,0 +1,66 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kes_plus_pkg_selector" AUTHID CURRENT_USER AS
+    /**
+     * 树形查询-懒加载
+     */
+	FUNCTION tree_relation_lazy(pid varchar, title varchar) RETURN JSON;
+    /**
+     * 树形查询-全加载
+     */
+	FUNCTION tree_relation(pid varchar, title varchar) RETURN JSON;
+	/**
+	 * 对外提供的restful API
+	 */
+	FUNCTION page_selector_candidates(actors JSON, assignType varchar, variables JSON, pageIndex int, pageSize int, ids varchar, blurry varchar) RETURN JSON;
+    /**
+	 * 获取全部筛选数据
+	 */
+	FUNCTION get_selector_candidates_all(actors JSON, variables JSON) RETURN JSON;
+	/**
+	 * 第一次请求,需要计算全部类型,并且需要计算出左侧的筛选数据
+	 */
+	FUNCTION page_selector_candidates_first(actors JSON, variables JSON) RETURN JSON;
+	FUNCTION get_candidates_filters(candidates json, assignType text) RETURN JSON;
+	/**
+	 * 非第一次请求,只需要计算当前tab页下的分页数据即可
+	 */
+	FUNCTION page_selector_candidates_simple(actors JSON, assignType varchar, variables JSON, pageIndex int, pageSize int, ids varchar, blurry varchar) RETURN JSON;
+    /**
+     * 根据关系获取条件列表
+     */
+	FUNCTION list_candidates_by_relations(relations JSON, variables JSON, assignType varchar) RETURN JSON;
+    /**
+     * 根据类型获取条件列表
+     */
+	PROCEDURE list_candidates_by_type(typeActors JSON, relationCandidatas JSON, assignType varchar, table1 OUT JSON, table2 OUT JSON);
+    /**
+     * 根据类型获取条件分页列表
+     */
+	FUNCTION page_candidates_by_type(table1 json, table2 json, assignType varchar, pageIndex int, pageSize int, ids varchar, blurry varchar) RETURN JSON;
+    /**
+     * 所有条件列表
+     */
+	FUNCTION list_all_candidates(userTable1 json, userTable2 json, deptTable1 json, deptTable2 json, roleTable1 json, roleTable2 json, jobTable1 json, jobTable2 json) RETURN JSON;
+    /**
+     * 检查-所有用户
+     */
+	FUNCTION check_is_for_alluser(assignType varchar, table1 json) RETURN boolean;
+    /**
+     * 获取执行SQL-所有用户
+     */
+	FUNCTION get_execute_sql_for_alluser() RETURN varchar;
+    /**
+     *  获取执行SQL
+     */
+	FUNCTION get_execute_sql(assignType varchar) RETURN varchar;
+    /**
+     * 获取关系详情
+     */
+	FUNCTION get_relation_by_code(code varchar) RETURN JSON;
+    /**
+     * 执行关系
+     */
+	FUNCTION execute_relation(one JSON, variables json) RETURN varchar;
+	_SCHEMA_NAME VARCHAR := 'kesplus_base';
+	_TYPES VARCHAR[] := ARRAY['user', 'dept', 'role', 'position'];
+	_TYPE_RELATION VARCHAR := 'relation';
+END;

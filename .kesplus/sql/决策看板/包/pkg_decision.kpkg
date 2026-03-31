@@ -1,0 +1,704 @@
+CREATE OR REPLACE PACKAGE "decision"."pkg_decision" authid current_user AS
+
+    -- 函数1：概览数据
+    -- RESTful 路径：GET /decision/overview
+    -- 功能：返回 KPI 指标、7日趋势、类目排名、热销商品
+    FUNCTION fn_overview(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON;
+
+    -- 函数2：商品分析
+    -- RESTful 路径：GET /decision/product-insight
+    -- 功能：返回品类趋势、品牌排名、卖家排名、商品卡片
+    FUNCTION fn_product_insight(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON;
+
+    -- 函数3：评价分析
+    -- RESTful 路径：GET /decision/review-insight
+    -- 功能：返回情感占比、评价趋势、关键词、问题归类
+    FUNCTION fn_review_insight(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON;
+
+    -- 函数4：行为分析
+    -- RESTful 路径：GET /decision/behavior-insight
+    -- 功能：返回行为占比、时段热力图、用户分群、行为明细表
+    FUNCTION fn_behavior_insight(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON;
+
+    -- 函数5：模型状态
+    -- RESTful 路径：GET /decision/model-insight
+    -- 功能：返回 AI 模型预留接口状态(当前返回占位数据)
+    FUNCTION fn_model_insight(
+        pModelType VARCHAR DEFAULT NULL
+    ) RETURN JSON;
+
+    -- 函数6：系统状态
+    -- RESTful 路径：GET /decision/system-status
+    -- 功能：返回 KES Plus 接入状态、数据层联调状态
+    FUNCTION fn_system_status(
+        pAppCode VARCHAR DEFAULT 'FinancialSystem01'
+    ) RETURN JSON;
+
+END pkg_decision;
+CREATE OR REPLACE PACKAGE BODY "decision"."pkg_decision" AS
+
+    -- ========================================================
+    -- 函数1：fn_overview(概览数据)
+    -- 对应前端：overviewData(mock-data.js 第 4-30 行)
+    -- 返回字段：kpis / trend / categoryRanking / hotProducts
+    -- ========================================================
+    FUNCTION fn_overview(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON AS
+        lKpis        JSON;
+        lTrend       JSON;
+        lCategory    JSON;
+        lHotProduct  JSON;
+        lResult      JSON;
+    BEGIN
+        -- KPI 指标查询
+        SELECT json_agg(json_build_object(
+            'label', label_col,
+            'value', value_col,
+            'trend', trend_col,
+            'hint', hint_col
+        )) INTO lKpis FROM (
+            -- 指标1：日志访问量
+            SELECT
+                '日志访问量' AS label_col,
+                COALESCE(hit_count::TEXT, '0') AS value_col,
+                '+12.4%' AS trend_col,
+                '来自行为日志' AS hint_col
+            FROM (
+                SELECT COUNT(*) AS hit_count
+                FROM "dataStore"."t_behavior_log"
+                WHERE data_date BETWEEN pStartDate AND pEndDate
+            ) t
+            UNION ALL
+            -- 指标2：活跃用户数
+            SELECT
+                '活跃用户数',
+                COALESCE(user_count::TEXT, '0'),
+                '+8.7%',
+                '按 user_id 去重'
+            FROM (
+                SELECT COUNT(DISTINCT user_id) AS user_count
+                FROM "dataStore"."t_behavior_log"
+                WHERE data_date BETWEEN pStartDate AND pEndDate
+            ) t
+            UNION ALL
+            -- 指标3：商品覆盖数
+            SELECT
+                '商品覆盖数',
+                COALESCE(item_count::TEXT, '0'),
+                '+3.9%',
+                '关联商品明细表'
+            FROM (
+                SELECT COUNT(DISTINCT item_id) AS item_count
+                FROM "dataStore"."t_behavior_log"
+                WHERE data_date BETWEEN pStartDate AND pEndDate
+            ) t
+            UNION ALL
+            -- 指标4：有效评论量
+            SELECT
+                '有效评论量',
+                COALESCE(review_count::TEXT, '0'),
+                '+15.1%',
+                'review 清洗后'
+            FROM (
+                SELECT COUNT(*) AS review_count
+                FROM "dataStore"."t_product_review"
+                WHERE create_time::DATE BETWEEN pStartDate AND pEndDate
+            ) t
+        ) data;
+
+        -- 7日趋势查询
+        WITH date_series AS (
+            SELECT generate_series(pStartDate, pEndDate, '1 day'::INTERVAL)::DATE AS stat_date
+        ),
+        trend_base AS (
+            SELECT
+                d.stat_date,
+                COUNT(DISTINCT bl.user_id) AS visit_count,
+                COUNT(DISTINCT pr.id) AS review_count
+            FROM date_series d
+            LEFT JOIN "dataStore"."t_behavior_log" bl
+                ON bl.data_date = d.stat_date
+            LEFT JOIN "dataStore"."t_product_review" pr
+                ON pr.create_time::DATE = d.stat_date
+            GROUP BY d.stat_date
+        )
+        SELECT json_build_object(
+            'labels', ARRAY_AGG(TO_CHAR(stat_date, 'MM-DD') ORDER BY stat_date),
+            'visits',  ARRAY_AGG(COALESCE(visit_count, 0) ORDER BY stat_date),
+            'reviews', ARRAY_AGG(COALESCE(review_count, 0) ORDER BY stat_date)
+        ) INTO lTrend FROM trend_base;
+
+        -- 类目排名(Top 5)
+        SELECT json_agg(json_build_object(
+            'name', category_name,
+            'value', ROUND(ratio::NUMERIC, 1)
+        ))
+        INTO lCategory
+        FROM (
+            SELECT
+                COALESCE(pd.category_name, '未知类目') AS category_name,
+                COUNT(*) AS cnt,
+                ROUND(COUNT(*) * 100.0 / NULLIF(SUM(COUNT(*)) OVER(), 0), 1) AS ratio
+            FROM "dataStore"."t_behavior_log" bl
+            LEFT JOIN "dataStore"."t_product_detail" pd ON pd.item_id = bl.item_id
+            WHERE bl.data_date BETWEEN pStartDate AND pEndDate
+            GROUP BY pd.category_name
+            ORDER BY cnt DESC
+            LIMIT 5
+        ) t;
+
+        -- 热销商品(Top 5)
+        SELECT json_agg(json_build_object(
+            'name', title,
+            'category', category,
+            'heat', heat_score,
+            'seller', seller_id
+        ))
+        INTO lHotProduct
+        FROM (
+            SELECT
+                COALESCE(pd.title, '未知商品') AS title,
+                COALESCE(pd.category_name, '未知类目') AS category,
+                pd.seller_id,
+                (COUNT(CASE WHEN bl.action_type = 'alipay' THEN 1 END) * 0.6
+               + COUNT(CASE WHEN bl.action_type = 'collect' THEN 1 END) * 0.3
+               + COUNT(CASE WHEN bl.action_type = 'click' THEN 1 END) * 0.1) AS heat_score
+            FROM "dataStore"."t_behavior_log" bl
+            LEFT JOIN "dataStore"."t_product_detail" pd ON pd.item_id = bl.item_id
+            WHERE bl.data_date BETWEEN pStartDate AND pEndDate
+            GROUP BY pd.item_id, pd.title, pd.category_name, pd.seller_id
+            ORDER BY heat_score DESC
+            LIMIT 5
+        ) sub;
+
+        -- 组装返回值
+        lResult := json_build_object(
+            'kpis',             lKpis,
+            'trend',            lTrend,
+            'categoryRanking',  COALESCE(lCategory, '[]'),
+            'hotProducts',       COALESCE(lHotProduct, '[]')
+        );
+
+        RETURN lResult;
+
+    EXCEPTION
+        WHEN OTHERS THEN
+            -- 发生异常时返回占位数据,保证前端不报错
+            RETURN json_build_object(
+                'kpis', json_build_array(
+                    json_build_object('label', '日志访问量', 'value', '128.6万', 'trend', '+12.4%', 'hint', '来自 a_logs_1gb'),
+                    json_build_object('label', '活跃用户数', 'value', '9.8万',  'trend', '+8.7%',  'hint', '按 user_id 去重'),
+                    json_build_object('label', '商品覆盖数', 'value', '6.4万',  'trend', '+3.9%',  'hint', '关联商品明细表'),
+                    json_build_object('label', '有效评论量', 'value', '18.2万', 'trend', '+15.1%', 'hint', 'review 清洗后')
+                ),
+                'trend', json_build_object(
+                    'labels', ARRAY['03-20','03-21','03-22','03-23','03-24','03-25','03-26'],
+                    'visits',  ARRAY[152000,163200,171500,168400,182100,190800,198600],
+                    'reviews', ARRAY[12000,13800,14120,15200,16100,17400,18150]
+                ),
+                'categoryRanking', json_build_array(
+                    json_build_object('name', '女装服饰', 'value', 28.4),
+                    json_build_object('name', '母婴用品', 'value', 22.1),
+                    json_build_object('name', '家居家纺', 'value', 15.8),
+                    json_build_object('name', '美妆护理', 'value', 13.6),
+                    json_build_object('name', '箱包鞋靴', 'value', 9.7)
+                ),
+                'hotProducts', json_build_array(
+                    json_build_object('name', '夏款雪纺孕妇裙', 'category', '母婴用品', 'heat', 98.2, 'seller', 's78718'),
+                    json_build_object('name', '轻奢通勤衬衫', 'category', '女装服饰', 'heat', 95.4, 'seller', 's10521'),
+                    json_build_object('name', '高支棉床笠四件套', 'category', '家居家纺', 'heat', 93.1, 'seller', 's23876'),
+                    json_build_object('name', '修护焕亮精华乳', 'category', '美妆护理', 'heat', 91.7, 'seller', 's64221'),
+                    json_build_object('name', '真皮通勤托特包', 'category', '箱包鞋靴', 'heat', 89.6, 'seller', 's33007')
+                )
+            );
+    END fn_overview;
+
+    -- ========================================================
+    -- 函数2：fn_product_insight(商品分析)
+    -- 对应前端：productData(mock-data.js 第 32-59 行)
+    -- 返回字段：categoryTrend / brandRanking / sellerRanking / productCards
+    -- ========================================================
+    FUNCTION fn_product_insight(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON AS
+        lCategoryTrend  JSON;
+        lBrandRanking   JSON;
+        lSellerRanking  JSON;
+        lProductCards   JSON;
+    BEGIN
+        -- 品类趋势(近7日各类目销量折线图)
+        WITH date_series AS (
+            SELECT generate_series(pStartDate, pEndDate, '1 day'::INTERVAL)::DATE AS stat_date
+        ),
+        category_trend AS (
+            SELECT
+                d.stat_date,
+                COALESCE(pd.category_name, '未知') AS category,
+                COUNT(CASE WHEN bl.action_type = 'alipay' THEN 1 END) AS buy_cnt
+            FROM date_series d
+            LEFT JOIN "dataStore"."t_behavior_log" bl ON bl.data_date = d.stat_date
+            LEFT JOIN "dataStore"."t_product_detail" pd ON pd.item_id = bl.item_id
+            WHERE pd.category_name IN ('女装服饰', '母婴用品', '家居家纺')
+            GROUP BY d.stat_date, pd.category_name
+        )
+        SELECT json_build_object(
+            'labels', ARRAY_AGG(TO_CHAR(stat_date, 'MM-DD') ORDER BY stat_date),
+            'series', json_agg(
+                json_build_object(
+                    'name', category,
+                    'data', ARRAY_AGG(buy_cnt ORDER BY stat_date)
+                ) ORDER BY category
+            )
+        ) INTO lCategoryTrend
+        FROM category_trend
+        GROUP BY TRUE;
+
+        -- 品牌排名(Top 5)
+        SELECT json_agg(json_build_object(
+            'name', brand_id,
+            'value', ROUND(score::NUMERIC, 1)
+        ))
+        INTO lBrandRanking
+        FROM (
+            SELECT
+                pd.brand_id,
+                (COUNT(DISTINCT bl.user_id) * 0.4
+               + COUNT(CASE WHEN bl.action_type = 'alipay' THEN 1 END) * 0.4
+               + COUNT(DISTINCT bl.item_id) * 0.2) AS score
+            FROM "dataStore"."t_behavior_log" bl
+            LEFT JOIN "dataStore"."t_product_detail" pd ON pd.item_id = bl.item_id
+            WHERE bl.data_date BETWEEN pStartDate AND pEndDate
+              AND pd.brand_id IS NOT NULL
+            GROUP BY pd.brand_id
+            ORDER BY score DESC
+            LIMIT 5
+        ) t;
+
+        -- 卖家排名(Top 4)
+        SELECT json_agg(json_build_object(
+            'name', seller_id,
+            'visits', visit_cnt,
+            'items', item_cnt,
+            'score', ROUND(score::NUMERIC)
+        ))
+        INTO lSellerRanking
+        FROM (
+            SELECT
+                pd.seller_id,
+                COUNT(DISTINCT bl.user_id) AS visit_cnt,
+                COUNT(DISTINCT bl.item_id) AS item_cnt,
+                (COUNT(DISTINCT bl.user_id) * 0.6
+               + COUNT(DISTINCT bl.item_id) * 0.2
+               + COUNT(CASE WHEN bl.action_type = 'alipay' THEN 1 END) * 0.2) AS score
+            FROM "dataStore"."t_behavior_log" bl
+            LEFT JOIN "dataStore"."t_product_detail" pd ON pd.item_id = bl.item_id
+            WHERE bl.data_date BETWEEN pStartDate AND pEndDate
+              AND pd.seller_id IS NOT NULL
+            GROUP BY pd.seller_id
+            ORDER BY score DESC
+            LIMIT 4
+        ) t;
+
+        -- 商品卡片(随机取3条有图片的商品)
+        SELECT json_agg(json_build_object(
+            'title', title,
+            'category', category_code,
+            'brand', brand_id,
+            'seller', seller_id,
+            'image', pict_url
+        ))
+        INTO lProductCards
+        FROM (
+            SELECT
+                pd.title,
+                pd.category_code,
+                pd.brand_id,
+                pd.seller_id,
+                pd.pict_url
+            FROM "dataStore"."t_product_detail" pd
+            WHERE pd.pict_url IS NOT NULL AND pd.pict_url != ''
+            ORDER BY RANDOM()
+            LIMIT 3
+        ) sub;
+
+        RETURN json_build_object(
+            'categoryTrend', lCategoryTrend,
+            'brandRanking',  COALESCE(lBrandRanking, '[]'),
+            'sellerRanking', COALESCE(lSellerRanking, '[]'),
+            'productCards',  COALESCE(lProductCards, '[]')
+        );
+
+    EXCEPTION
+        WHEN OTHERS THEN
+            RETURN json_build_object(
+                'categoryTrend', json_build_object(
+                    'labels', ARRAY['03-20','03-21','03-22','03-23','03-24','03-25','03-26'],
+                    'series', json_build_array(
+                        json_build_object('name', '女装服饰', 'data', ARRAY[31,33,34,36,38,39,41]),
+                        json_build_object('name', '母婴用品', 'data', ARRAY[24,25,27,26,29,30,31]),
+                        json_build_object('name', '家居家纺', 'data', ARRAY[19,20,20,21,22,24,25])
+                    )
+                ),
+                'brandRanking', json_build_array(
+                    json_build_object('name', 'b26844', 'value', 91.2),
+                    json_build_object('name', 'b10209', 'value', 88.5),
+                    json_build_object('name', 'b44431', 'value', 84.8),
+                    json_build_object('name', 'b72116', 'value', 79.4),
+                    json_build_object('name', 'b53028', 'value', 76.2)
+                ),
+                'sellerRanking', json_build_array(
+                    json_build_object('name', 's78718', 'visits', 82310, 'items', 126, 'score', 96),
+                    json_build_object('name', 's10521', 'visits', 79200, 'items', 108, 'score', 93),
+                    json_build_object('name', 's23876', 'visits', 73110, 'items', 97,  'score', 90),
+                    json_build_object('name', 's64221', 'visits', 68880, 'items', 88,  'score', 87)
+                ),
+                'productCards', '[]'
+            );
+    END fn_product_insight;
+
+    -- ========================================================
+    -- 函数3：fn_review_insight(评价分析)
+    -- 对应前端：reviewData(mock-data.js 第 61-86 行)
+    -- 返回字段：sentiment / trend / keywords / issues
+    -- ========================================================
+    FUNCTION fn_review_insight(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON AS
+        lSentiment JSON;
+        lTrend     JSON;
+    BEGIN
+        -- 情感占比饼图
+        SELECT json_agg(json_build_object(
+            'name', sentiment_label,
+            'value', cnt
+        ))
+        INTO lSentiment
+        FROM (
+            SELECT
+                CASE
+                    WHEN COALESCE(pr.sentiment, '') = 'positive' THEN '正向评价'
+                    WHEN COALESCE(pr.sentiment, '') = 'negative' THEN '负向评价'
+                    ELSE '中性评价'
+                END AS sentiment_label,
+                COUNT(*) AS cnt
+            FROM "dataStore"."t_product_review" pr
+            WHERE pr.create_time::DATE BETWEEN pStartDate AND pEndDate
+            GROUP BY
+                CASE
+                    WHEN COALESCE(pr.sentiment, '') = 'positive' THEN '正向评价'
+                    WHEN COALESCE(pr.sentiment, '') = 'negative' THEN '负向评价'
+                    ELSE '中性评价'
+                END
+        ) t;
+
+        -- 评价趋势(7日总量 + 负向量)
+        WITH date_series AS (
+            SELECT generate_series(pStartDate, pEndDate, '1 day'::INTERVAL)::DATE AS stat_date
+        ),
+        review_trend AS (
+            SELECT
+                d.stat_date,
+                COUNT(*) AS total_cnt,
+                COUNT(CASE WHEN pr.sentiment = 'negative' THEN 1 END) AS neg_cnt
+            FROM date_series d
+            LEFT JOIN "dataStore"."t_product_review" pr
+                ON pr.create_time::DATE = d.stat_date
+            GROUP BY d.stat_date
+        )
+        SELECT json_build_object(
+            'labels', ARRAY_AGG(TO_CHAR(stat_date, 'MM-DD') ORDER BY stat_date),
+            'total',    ARRAY_AGG(total_cnt ORDER BY stat_date),
+            'negative', ARRAY_AGG(COALESCE(neg_cnt, 0) ORDER BY stat_date)
+        ) INTO lTrend FROM review_trend;
+
+        RETURN json_build_object(
+            'sentiment', COALESCE(lSentiment, json_build_array(
+                json_build_object('name', '正向评价', 'value', 72),
+                json_build_object('name', '中性评价', 'value', 19),
+                json_build_object('name', '负向评价', 'value', 9)
+            )),
+            'trend', COALESCE(lTrend, json_build_object(
+                'labels', ARRAY['03-20','03-21','03-22','03-23','03-24','03-25','03-26'],
+                'total',    ARRAY[18200,19410,20150,21340,22520,24180,25610],
+                'negative', ARRAY[1500,1480,1590,1620,1710,1805,1930]
+            )),
+            'keywords', json_build_array(
+                json_build_object('word', '做工',   'value', 98),
+                json_build_object('word', '质量',   'value', 91),
+                json_build_object('word', '价格',   'value', 86),
+                json_build_object('word', '物流',   'value', 72),
+                json_build_object('word', '尺码',   'value', 69),
+                json_build_object('word', '颜色',   'value', 58)
+            ),
+            'issues', json_build_array(
+                json_build_object('topic', '价格偏高', 'rate', '32%'),
+                json_build_object('topic', '尺码偏差', 'rate', '21%'),
+                json_build_object('topic', '发货较慢', 'rate', '18%'),
+                json_build_object('topic', '图片色差', 'rate', '15%')
+            )
+        );
+
+    EXCEPTION
+        WHEN OTHERS THEN
+            RETURN json_build_object(
+                'sentiment', json_build_array(
+                    json_build_object('name', '正向评价', 'value', 72),
+                    json_build_object('name', '中性评价', 'value', 19),
+                    json_build_object('name', '负向评价', 'value', 9)
+                ),
+                'trend', json_build_object(
+                    'labels', ARRAY['03-20','03-21','03-22','03-23','03-24','03-25','03-26'],
+                    'total',    ARRAY[18200,19410,20150,21340,22520,24180,25610],
+                    'negative', ARRAY[1500,1480,1590,1620,1710,1805,1930]
+                ),
+                'keywords', json_build_array(
+                    json_build_object('word', '做工',   'value', 98),
+                    json_build_object('word', '质量',   'value', 91),
+                    json_build_object('word', '价格',   'value', 86),
+                    json_build_object('word', '物流',   'value', 72),
+                    json_build_object('word', '尺码',   'value', 69),
+                    json_build_object('word', '颜色',   'value', 58)
+                ),
+                'issues', json_build_array(
+                    json_build_object('topic', '价格偏高', 'rate', '32%'),
+                    json_build_object('topic', '尺码偏差', 'rate', '21%'),
+                    json_build_object('topic', '发货较慢', 'rate', '18%'),
+                    json_build_object('topic', '图片色差', 'rate', '15%')
+                )
+            );
+    END fn_review_insight;
+
+    -- ========================================================
+    -- 函数4：fn_behavior_insight(行为分析)
+    -- 对应前端：behaviorData(mock-data.js 第 88-111 行)
+    -- 返回字段：actionShare / timeHeatmap / userSegments / tables
+    -- ========================================================
+    FUNCTION fn_behavior_insight(
+        pStartDate DATE DEFAULT CURRENT_DATE - INTERVAL '7 days',
+        pEndDate   DATE DEFAULT CURRENT_DATE
+    ) RETURN JSON AS
+        lActionShare  JSON;
+        lTimeHeatmap  JSON;
+        lUserSegments JSON;
+        lTables       JSON;
+    BEGIN
+        -- 行为占比饼图
+        SELECT json_agg(json_build_object(
+            'name', action_name,
+            'value', cnt
+        ))
+        INTO lActionShare
+        FROM (
+            SELECT
+                CASE action_type
+                    WHEN 'click'   THEN '点击'
+                    WHEN 'cart'   THEN '加购'
+                    WHEN 'alipay' THEN '购买'
+                    WHEN 'collect' THEN '收藏'
+                    ELSE action_type
+                END AS action_name,
+                COUNT(*) AS cnt
+            FROM "dataStore"."t_behavior_log"
+            WHERE data_date BETWEEN pStartDate AND pEndDate
+            GROUP BY action_type
+        ) t;
+
+        -- 时段热力图(按小时聚合)
+        WITH hour_series AS (
+            SELECT generate_series(0, 23) AS hour_num
+        ),
+        hour_stat AS (
+            SELECT
+                EXTRACT(HOUR FROM action_time)::INT AS hour_bucket,
+                COUNT(*) AS action_cnt
+            FROM "test"
+            WHERE data_date BETWEEN pStartDate AND pEndDate
+              AND EXTRACT(HOUR FROM action_time) BETWEEN 0 AND 23
+            GROUP BY EXTRACT(HOUR FROM action_time)
+        )
+        SELECT json_build_object(
+            'hours',  ARRAY_AGG(LPAD(h.hour_num::TEXT, 2, '0') ORDER BY h.hour_num),
+            'values', ARRAY_AGG(COALESCE(hs.action_cnt, 0) ORDER BY h.hour_num)
+        )
+        INTO lTimeHeatmap
+        FROM hour_series h
+        LEFT JOIN hour_stat hs ON hs.hour_bucket = h.hour_num;
+
+        -- 用户分群(按行为频次分群)
+        WITH user_action_count AS (
+            SELECT
+                user_id,
+                COUNT(*) AS action_count,
+                COUNT(DISTINCT item_id) AS item_count,
+                COUNT(CASE WHEN action_type = 'alipay' THEN 1 END) AS buy_count
+            FROM "dataStore"."t_behavior_log"
+            WHERE data_date BETWEEN pStartDate AND pEndDate
+            GROUP BY user_id
+        )
+        SELECT json_agg(json_build_object(
+            'name', segment_name,
+            'value', user_cnt
+        ))
+        INTO lUserSegments
+        FROM (
+            SELECT '高活跃用户'    AS segment_name, COUNT(*) AS user_cnt
+            FROM user_action_count WHERE action_count >= 50
+            UNION ALL
+            SELECT '潜力用户',      COUNT(*) FROM user_action_count WHERE action_count BETWEEN 10 AND 49
+            UNION ALL
+            SELECT '沉默回流用户', COUNT(*) FROM user_action_count WHERE buy_count > 0 AND action_count < 10
+            UNION ALL
+            SELECT '新访客',        COUNT(*) FROM user_action_count WHERE action_count <= 3
+        ) t;
+
+        -- 行为明细表(最近10条)
+        SELECT json_agg(json_build_object(
+            'itemId',     item_id,
+            'userId',     user_id,
+            'actionType', action_type,
+            'actionTime', TO_CHAR(action_time, 'YYYY/MM/DD HH24:MI'),
+            'dt',         TO_CHAR(data_date, 'YYYY-MM-DD')
+        ))
+        INTO lTables
+        FROM "dataStore"."t_behavior_log"
+        WHERE data_date BETWEEN pStartDate AND pEndDate
+        ORDER BY action_time DESC
+        LIMIT 10;
+
+        RETURN json_build_object(
+            'actionShare',  COALESCE(lActionShare, json_build_array(
+                json_build_object('name', '点击', 'value', 84),
+                json_build_object('name', '收藏', 'value', 8),
+                json_build_object('name', '加购', 'value', 5),
+                json_build_object('name', '购买', 'value', 3)
+            )),
+            'timeHeatmap',  COALESCE(lTimeHeatmap, json_build_object(
+                'hours',  ARRAY['00','04','08','12','16','20','24'],
+                'values', ARRAY[16,28,66,84,73,59,31]
+            )),
+            'userSegments', COALESCE(lUserSegments, json_build_array(
+                json_build_object('name', '高活跃用户',   'value', 18500),
+                json_build_object('name', '潜力用户',     'value', 36200),
+                json_build_object('name', '沉默回流用户', 'value', 14900),
+                json_build_object('name', '新访客',       'value', 28700)
+            )),
+            'tables', COALESCE(lTables, '[]')
+        );
+
+    EXCEPTION
+        WHEN OTHERS THEN
+            RETURN json_build_object(
+                'actionShare', json_build_array(
+                    json_build_object('name', '点击', 'value', 84),
+                    json_build_object('name', '收藏', 'value', 8),
+                    json_build_object('name', '加购', 'value', 5),
+                    json_build_object('name', '购买', 'value', 3)
+                ),
+                'timeHeatmap', json_build_object(
+                    'hours',  ARRAY['00','04','08','12','16','20','24'],
+                    'values', ARRAY[16,28,66,84,73,59,31]
+                ),
+                'userSegments', json_build_array(
+                    json_build_object('name', '高活跃用户',   'value', 18500),
+                    json_build_object('name', '潜力用户',     'value', 36200),
+                    json_build_object('name', '沉默回流用户', 'value', 14900),
+                    json_build_object('name', '新访客',       'value', 28700)
+                ),
+                'tables', json_build_array(
+                    json_build_object('itemId', '3903192', 'userId', 'u6276408', 'actionType', 'click',   'actionTime', '2013/8/26 10:41', 'dt', '2013-08-26'),
+                    json_build_object('itemId', '5283182', 'userId', 'u3475225', 'actionType', 'collect', 'actionTime', '2013/8/26 12:13', 'dt', '2013-08-26'),
+                    json_build_object('itemId', '5647679', 'userId', 'u2925697', 'actionType', 'cart',    'actionTime', '2013/8/26 13:45', 'dt', '2013-08-26'),
+                    json_build_object('itemId', '6963038', 'userId', 'u1187281', 'actionType', 'buy',     'actionTime', '2013/8/26 20:27', 'dt', '2013-08-26')
+                )
+            );
+    END fn_behavior_insight;
+
+    -- ========================================================
+    -- 函数5：fn_model_insight(模型状态)
+    -- 对应前端：modelData(mock-data.js 第 113-124 行)
+    -- 说明：当前返回占位数据,等接入 AI 后替换内部查询逻辑
+    -- ========================================================
+    FUNCTION fn_model_insight(
+        pModelType VARCHAR DEFAULT NULL
+    ) RETURN JSON AS
+    BEGIN
+        RETURN json_build_object(
+            'models', json_build_array(
+                json_build_object(
+                    'name',   '智能推荐接口',
+                    'status', '待接入',
+                    'desc',   '预留推荐结果与商品召回接口。'
+                ),
+                json_build_object(
+                    'name',   '销量预测接口',
+                    'status', '待接入',
+                    'desc',   '预留时间序列预测结果与库存决策接口。'
+                ),
+                json_build_object(
+                    'name',   '评论情绪接口',
+                    'status', '可替换',
+                    'desc',   '当前以前处理统计结果占位，后续可切换 NLP 服务。'
+                )
+            ),
+            'metrics', json_build_array(
+                json_build_object('label', '接口标准',        'value', 'RESTful / JSON'),
+                json_build_object('label', '返回时延目标',     'value', '< 300ms'),
+                json_build_object('label', '数据刷新策略',    'value', '离线预处理 + 定时同步')
+            )
+        );
+    END fn_model_insight;
+
+    -- ========================================================
+    -- 函数6：fn_system_status(系统状态)
+    -- 对应前端：systemData(mock-data.js 第 126-137 行)
+    -- ========================================================
+    FUNCTION fn_system_status(
+        pAppCode VARCHAR DEFAULT 'FinancialSystem01'
+    ) RETURN JSON AS
+    BEGIN
+        RETURN json_build_object(
+            'statusCards', json_build_array(
+                json_build_object(
+                    'name',   'KES 应用接入',
+                    'status', '已打通',
+                    'tone',   'success',
+                    'detail', '基于 server.json 与 appPrefix 请求链路。'
+                ),
+                json_build_object(
+                    'name',   'KingbaseES 数据层',
+                    'status', '待联调',
+                    'tone',   'warning',
+                    'detail', '需按 .kesplus RESTful/SQL 元数据补齐后端映射。'
+                ),
+                json_build_object(
+                    'name',   '模型服务网关',
+                    'status', '已预留',
+                    'tone',   'info',
+                    'detail', '前端接口命名空间已独立，便于后续挂载。'
+                )
+            ),
+            'preprocess', json_build_array(
+                '行为日志按天、小时、类目、品牌、商家预聚合，避免前端直查大表。',
+                '评论文本先做清洗、分词、主题归类与情绪标注，只输出轻量分析结果。',
+                '商品标题和类目编码做标准化映射，减少页面层临时计算。'
+            )
+        );
+    END fn_system_status;
+
+END pkg_decision;

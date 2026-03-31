@@ -1,0 +1,55 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_serial_numbers" AUTHID CURRENT_USER AS
+    /**
+     * @Description 新增
+     * @param jsonData json信息
+     * @Return
+     */
+    FUNCTION add(jsonData jsonb) RETURNS VARCHAR;
+    /**
+     * @Description 删除
+     * @param ids 主键
+     * @Return
+     */
+    PROCEDURE del(ids varchar);
+    /**
+     * @Description 更新
+     * @param jsonData json信息
+     * @Return json
+     */
+    PROCEDURE update(jsonData JSONB);
+    /**
+     * @Description 根据主键查询详情
+     * @param id_ 主键
+     * @Return json
+     */
+    FUNCTION get_by_id(id varchar) RETURNS jsonb;
+    /**
+     * @Description 分页查询
+     * @param jsonData json信息查询条件
+     * @Return json
+     */
+    FUNCTION page(jsonData jsonb) RETURNS jsonb;
+    /**
+     * @Description 根据code获取制定模板的流水号
+     * @param code VARCHAR 模板code
+     * @Return json
+     */
+    FUNCTION generate_serial_number(code VARCHAR) RETURNS JSON;
+    /**
+     * @Description 根据code获取制定模板的流水号
+     * @param code VARCHAR 模板code
+     * @Return json
+     */
+    FUNCTION generate(code VARCHAR) RETURNS text;
+    FUNCTION generate(jsonData jsonb) RETURNS text;
+    /**
+     * @Description 根据code获取制定模板的流水号
+     * @param code VARCHAR 模板code
+     * @Return json
+     */
+    FUNCTION generate(code VARCHAR, params jsonb) RETURNS text;
+    TB_NAME VARCHAR := 'kesplus_serial_numbers';
+    PK_COLUMN_NAME VARCHAR := 'id';
+    CONDITIONS json := '[{"blurry":"code","queryType":"like","keyName":"code"},{"blurry":"name","queryType":"like","keyName":"name"}]'::json;
+    PROCEDURE refresh_expression();
+end;

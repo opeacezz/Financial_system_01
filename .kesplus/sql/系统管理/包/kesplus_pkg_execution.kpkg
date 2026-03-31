@@ -1,0 +1,42 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_execution" AUTHID CURRENT_USER AS
+    /**
+     * @Description 创建快照
+     * @param code 编码
+     * @Return boolean
+     */
+	FUNCTION create_snapshot(code text) RETURN boolean;
+    /**
+     * @Description 删除快照
+     * @param id 快照id
+     * @Return boolean
+     */
+	FUNCTION delete_snapshot(id text) RETURN boolean;
+    /**
+     * @Description 快照分页数据
+     * @param pageIndex 页数
+     * @param pageSize 每页数量
+     * @param code 快照code
+     * @param flag 标识
+     * @param snapshotId 快照id
+     * @param queryType 查询类型
+     * @param startTime 开始时间
+     * @param endTime 结束时间
+     * @Return 快照列表数据
+     */
+	FUNCTION page_snapshots(pageIndex int, pageSize int, code text, flag boolean, snapshotId text, queryType int, startTime text, endTime text) RETURN JSONb;
+    /**
+     * @Description SQL分析
+     * @param snapshotId1 快照1
+     * @param snapshotId2 快照2
+     * @param moduleId 模块id
+     * @param threshold 标识
+     * @param limitSize 大小
+     * @Return 分析数据列表
+     */
+	FUNCTION analysis_sql_execution(snapshotId1 text, snapshotId2 text, moduleId text, threshold int, limitSize int) RETURN JSONb;
+	_MAX_DEEP_LEVEL INT := 99;
+	_MAX_NODE_SIZE INT := 10;
+	_SCHEMA_NAME varchar := 'kesplus_base';
+	_TB_SNAPSHOT VARCHAR := 'kesplus_snapshot';
+	_TB_EXECUTION VARCHAR := 'kesplus_query_execution';
+END;

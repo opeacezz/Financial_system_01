@@ -1,0 +1,20 @@
+CREATE OR REPLACE PACKAGE "kesplus_base"."kesplus_pkg_menu" AUTHID CURRENT_USER AS
+    /**
+     * @Description 查询菜单详情
+     * @param id 菜单id
+     * @Return 菜单详情
+     */
+    FUNCTION get_by_id(id varchar) RETURN JSON;
+    /**
+     * @Description 修改菜单状态
+     * @param id 菜单id
+     * @param enabled 菜单状态值
+     * @Return 菜单详情
+     */
+    FUNCTION change_menu_enabled(id varchar, enabled int) RETURN boolean;
+    /**
+     * @Description 查询当前用户菜单数据
+     * @Return 菜单树形列表
+     */
+    FUNCTION tree_menus_by_owner() RETURN JSON;
+END;
