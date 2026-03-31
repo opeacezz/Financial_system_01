@@ -3,10 +3,13 @@
  * 对接 KES Plus RESTful 接口
  *
  * RESTful 路径（完整 URL = appPrefix + /rfmAnalysis/{path}）：
- * GET /rfmAnalysis/overview          → fn_rfm_overview
+ * GET /rfmAnalysis/overview          → fn_rfm_overview（包内再 HTTP POST 调 FastAPI /api/rfm_analysis/overview）
  * GET /rfmAnalysis/segments          → fn_rfm_segments
  * GET /rfmAnalysis/ranking           → fn_rfm_ranking
  * GET /rfmAnalysis/customer/{id}    → fn_rfm_customer_detail
+ *
+ * 说明：前端只访问 KESPlus 网关，不直连 FastAPI；RFM 是否用真实行为日志取决于库表
+ * dataStore.t_behavior_log 是否有数据（近 90 天）。无数据时 FastAPI 会用内置示例客户，包体若解析失败会带 warning。
  *
  * 参考：KESPlus策划书模块落地方案.md §6.0 接口10-13
  */

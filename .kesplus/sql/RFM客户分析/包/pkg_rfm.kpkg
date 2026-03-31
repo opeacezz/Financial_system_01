@@ -73,11 +73,17 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
         lAvgR NUMERIC;
         lAvgF NUMERIC;
         lAvgM NUMERIC;
+        lRefDate    DATE;
+        lSegCount   INT;
     BEGIN
-        -- 【FastAPI 接入】Step 1: 查询最近 90 天原始行为日志
-        -- API 自动完成：行为日志 → R/F/M 计算 → 22个衍生特征 → KMeans聚类 → 分群
+        -- REST 未传日期时可能为 NULL；不对 IN 参数赋值（兼容 Oracle 包体），用局部变量
+        lRefDate := COALESCE(pReferenceDate, CURRENT_DATE);
+        lSegCount := CASE WHEN pSegmentCount IS NULL OR pSegmentCount < 1 THEN 5 ELSE pSegmentCount END;
+
+        -- 【FastAPI 接入】Step 1: 查询原始行为日志（90 天；无行时 json_agg 为 NULL，必须 COALESCE 成 []）
+        -- 否则 FastAPI 收到 behavior_logs=null，路由变成 []，长度为 0，只能走内置示例客户 → 与真实库脱节
         l_json := json_build_object(
-            'behavior_logs', (
+            'behavior_logs', COALESCE((
                 SELECT json_agg(json_build_object(
                     'user_id',          user_id,
                     'action_type',       action_type,
@@ -87,10 +93,10 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
                     'product_brand',    product_brand
                 ))
                 FROM "dataStore"."t_behavior_log"
-                WHERE action_time >= pReferenceDate - INTERVAL '90 days'
-            ),
-            'reference_date', TO_CHAR(pReferenceDate, 'YYYY-MM-DD'),
-            'segment_count', pSegmentCount,
+                WHERE action_time >= lRefDate - INTERVAL '90 days'
+            ), '[]'::json),
+            'reference_date', TO_CHAR(lRefDate, 'YYYY-MM-DD'),
+            'segment_count', lSegCount,
             'min_purchase_count', 1
         );
 
@@ -101,26 +107,37 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
             l_json
         );
 
-        -- Step 3: 解析 KES http 返回（兼容 content 为对象或 JSON 字符串；兼容扁平 body）
+        -- Step 3: 解析 KES http 返回
+        -- 格式A（KESPlus 标准包装）：{success, content: {success, data: {segments, totalCustomers, ...}}}
+        -- 格式B（FastAPI 独立函数直接返回）：{success, data: {segments, totalCustomers, ...}}
+        -- 格式C（模型方法返回）：{success, data: {segments, ...}, appcode, timestamp}
+        -- 格式D（扁平）：{segments, totalCustomers, ...}
         l_result := NULL;
         IF l_response IS NOT NULL
            AND LOWER(TRIM(COALESCE(l_response->>'success', 'true'))) NOT IN ('false', 'f', '0', 'no') THEN
+            -- 尝试格式A：content.data（KESPlus 包装层）
             l_result := l_response->'content'->'data';
+            -- 尝试格式A2：content.data 直接在 content 里（有些 kesplus 版本结构不同）
             IF l_result IS NULL THEN
-                BEGIN
-                    l_result := (l_response->>'content')::JSON->'data';
-                EXCEPTION WHEN OTHERS THEN
-                    l_result := NULL;
-                END;
+                l_result := l_response->'content'->>'data';
+                IF l_result IS NOT NULL THEN
+                    BEGIN l_result := l_result::JSON; EXCEPTION WHEN OTHERS THEN l_result := NULL; END;
+                END IF;
             END IF;
+            -- 尝试格式B：FastAPI 独立函数返回 {success, data: {...}}
             IF l_result IS NULL THEN
                 l_result := l_response->'data';
             END IF;
         END IF;
 
-        IF l_result IS NOT NULL THEN
+        IF l_result IS NOT NULL AND json_typeof(l_result) = 'object' THEN
                 -- FastAPI 返回后，按 S1~S5 规范做命名归一化（兜底兼容模型可能返回的其他命名）
-                l_result := normalize_segment_names(l_result);
+                -- normalize 内部用 jsonb 拼接；若失败则直接返回模型结果，避免整段落入 EXCEPTION → 演示数据
+                BEGIN
+                    l_result := normalize_segment_names(l_result);
+                EXCEPTION WHEN OTHERS THEN
+                    NULL;
+                END;
                 RETURN l_result;
         END IF;
 
@@ -163,7 +180,7 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
                 json_build_object('segmentCode','S5','segmentName','一般客户',     'customerCount',13,'percentage',44.8, 'avgR',10, 'avgF',2.0,'avgM',1013,   'totalRevenue',13168,  'characteristics','新客户或低活跃度客户，消费金额较低，需要引导培养客户粘性')
             );
             RETURN json_build_object(
-                'referenceDate',  TO_CHAR(pReferenceDate, 'YYYY-MM-DD'),
+                'referenceDate',  TO_CHAR(lRefDate, 'YYYY-MM-DD'),
                 'totalCustomers', lTotalCustomers,
                 'rfmMetrics', json_build_object(
                     'avgR', ROUND(lAvgR, 1),
@@ -176,7 +193,7 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
         END IF;
 
         RETURN json_build_object(
-            'referenceDate',  TO_CHAR(pReferenceDate, 'YYYY-MM-DD'),
+            'referenceDate',  TO_CHAR(lRefDate, 'YYYY-MM-DD'),
             'totalCustomers', COALESCE(lTotalCustomers, 0),
             'rfmMetrics', json_build_object(
                 'avgR', ROUND(COALESCE(lAvgR, 0), 1),
@@ -190,7 +207,7 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
     EXCEPTION WHEN OTHERS THEN
         -- 【降级方案 B】任何异常 → 写死的标准 S1-S5 示例（保证前端有数据可展示）
         RETURN json_build_object(
-            'referenceDate', TO_CHAR(pReferenceDate, 'YYYY-MM-DD'),
+            'referenceDate', TO_CHAR(COALESCE(pReferenceDate, CURRENT_DATE), 'YYYY-MM-DD'),
             'totalCustomers', 29,
             'rfmMetrics', json_build_object('avgR', 13.8, 'avgF', 2.9, 'avgM', 1321.34),
             'segments', json_build_array(
@@ -226,21 +243,40 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
         l_result := NULL;
         IF l_response IS NOT NULL
            AND LOWER(TRIM(COALESCE(l_response->>'success', 'true'))) NOT IN ('false', 'f', '0', 'no') THEN
-            l_result := l_response->'content'->'data';
-            IF l_result IS NULL THEN
+            -- 尝试格式B：FastAPI 直接返回数组 {success, data: [...]}
+            -- data 直接是数组（无需解 content）
+            IF l_response->'data' IS NOT NULL AND json_typeof(l_response->'data') = 'array' THEN
+                l_result := l_response->'data';
+            -- 尝试格式A：content.data（KESPlus 包装层）
+            ELSIF l_response->'content'->'data' IS NOT NULL THEN
+                l_result := l_response->'content'->'data';
+            END IF;
+            -- 尝试 content.data 为字符串
+            IF l_result IS NULL AND l_response->'content' IS NOT NULL THEN
                 BEGIN
-                    l_result := (l_response->>'content')::JSON->'data';
+                    IF json_typeof(l_response->'content') = 'string' THEN
+                        l_result := (l_response->>'content')::JSON;
+                        IF json_typeof(l_result) = 'array' THEN
+                            -- content 本身是数组
+                            NULL;
+                        ELSIF json_typeof(l_result) = 'object' AND l_result->'data' IS NOT NULL THEN
+                            l_result := l_result->'data';
+                        ELSE
+                            l_result := NULL;
+                        END IF;
+                    ELSIF json_typeof(l_response->'content') = 'object' THEN
+                        l_result := l_response->'content'->'data';
+                    END IF;
                 EXCEPTION WHEN OTHERS THEN
                     l_result := NULL;
                 END;
             END IF;
-            IF l_result IS NULL THEN
-                l_result := l_response->'data';
-            END IF;
         END IF;
 
-        IF l_result IS NOT NULL AND json_array_length(l_result::JSON) > 0 THEN
-                RETURN normalize_segment_names(l_result::JSON);
+        IF l_result IS NOT NULL THEN
+                IF json_typeof(l_result) = 'array' AND json_array_length(l_result) > 0 THEN
+                        RETURN normalize_segment_names(l_result);
+                END IF;
         END IF;
 
         -- 【降级方案 A】查 t_rfm_segment 表
@@ -303,16 +339,20 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
         l_result := NULL;
         IF l_response IS NOT NULL
            AND LOWER(TRIM(COALESCE(l_response->>'success', 'true'))) NOT IN ('false', 'f', '0', 'no') THEN
-            l_result := l_response->'content'->'data';
-            IF l_result IS NULL THEN
+            -- 尝试格式B：FastAPI 直接返回 {success, data: {...}}
+            IF l_response->'data' IS NOT NULL THEN
+                l_result := l_response->'data';
+            -- 尝试格式A：content.data（KESPlus 包装层兜底）
+            ELSIF l_response->'content' IS NOT NULL THEN
                 BEGIN
-                    l_result := (l_response->>'content')::JSON->'data';
+                    IF json_typeof(l_response->'content') = 'string' THEN
+                        l_result := (l_response->>'content')::JSON;
+                    ELSE
+                        l_result := l_response->'content'->'data';
+                    END IF;
                 EXCEPTION WHEN OTHERS THEN
                     l_result := NULL;
                 END;
-            END IF;
-            IF l_result IS NULL THEN
-                l_result := l_response->'data';
             END IF;
         END IF;
 
@@ -427,16 +467,20 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
         l_result := NULL;
         IF l_response IS NOT NULL
            AND LOWER(TRIM(COALESCE(l_response->>'success', 'true'))) NOT IN ('false', 'f', '0', 'no') THEN
-            l_result := l_response->'content'->'data';
-            IF l_result IS NULL THEN
+            -- 尝试格式B：FastAPI 直接返回 {success, data: {...}}
+            IF l_response->'data' IS NOT NULL THEN
+                l_result := l_response->'data';
+            -- 尝试格式A：content.data（KESPlus 包装层兜底）
+            ELSIF l_response->'content' IS NOT NULL THEN
                 BEGIN
-                    l_result := (l_response->>'content')::JSON->'data';
+                    IF json_typeof(l_response->'content') = 'string' THEN
+                        l_result := (l_response->>'content')::JSON;
+                    ELSE
+                        l_result := l_response->'content'->'data';
+                    END IF;
                 EXCEPTION WHEN OTHERS THEN
                     l_result := NULL;
                 END;
-            END IF;
-            IF l_result IS NULL THEN
-                l_result := l_response->'data';
             END IF;
         END IF;
 
@@ -513,7 +557,7 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
             ))
             INTO lResult
             FROM (
-                SELECT value AS item, row_number() OVER () AS rn
+                SELECT value AS item, row_number() OVER (ORDER BY 1) AS rn
                 FROM json_array_elements(pData)
             ) arr
             LEFT JOIN LATERAL (
@@ -546,61 +590,101 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
         END IF;
 
         -- 若返回的是对象（含 segments 子数组），递归处理 segments 字段
+        -- 注意：Kingbase/PostgreSQL 中 json || jsonb 会报错，需先转为 jsonb 再拼接
         IF json_typeof(pData) = 'object' AND pData ? 'segments' THEN
-            RETURN pData ||
-                jsonb_build_object('segments', normalize_segment_names(pData->'segments'));
+            RETURN (pData::jsonb || jsonb_build_object(
+                'segments', normalize_segment_names(pData->'segments')
+            ))::json;
         END IF;
 
         RETURN pData;
     END normalize_segment_names;
 
+    -- ========================================================
     -- 辅助函数：normalize_customer_segment
     -- 将客户详情中模型返回的分群名映射为规范 S1~S5
+    -- 兼容 FastAPI 嵌套格式：{segment: {segment_id, segment_name, ...}}
+    -- 兼容旧字符串格式：{segment: "VIP客户（重要价值）"}
+    -- ========================================================
     FUNCTION normalize_customer_segment(pData JSON) RETURN JSON AS
+        lSegName VARCHAR(200);
     BEGIN
-        RETURN pData ||
-            jsonb_build_object(
-                'segmentCode', map_segment_name_to_code(pData->>'segment'),
-                'segment',     map_segment_code_to_name(map_segment_name_to_code(pData->>'segment'))
-            );
+        -- FastAPI 嵌套格式：segment 是对象，含 segment_name 字段
+        IF json_typeof(pData->'segment') = 'object' AND pData->'segment'->>'segment_name' IS NOT NULL THEN
+            lSegName := pData->'segment'->>'segment_name';
+        -- 旧字符串格式
+        ELSIF pData->>'segment' IS NOT NULL THEN
+            lSegName := pData->>'segment';
+        END IF;
+
+        IF lSegName IS NOT NULL THEN
+            RETURN (pData::jsonb || jsonb_build_object(
+                'segmentCode', map_segment_name_to_code(lSegName),
+                'segment',     map_segment_code_to_name(map_segment_name_to_code(lSegName))
+            ))::json;
+        END IF;
+        RETURN pData;
     EXCEPTION WHEN OTHERS THEN
         RETURN pData;
     END normalize_customer_segment;
 
+    -- ========================================================
     -- 辅助函数：normalize_ranking_result
     -- 将排名结果中模型返回的分群名映射为规范 S1~S5
+    -- 兼容 FastAPI 返回：{metric, order, total, top_n, rankings: [{rank, customer_id, metric_value, r_score, f_score, m_score, segment_name}]}
+    -- 兼容旧格式：数组中含 customerId, rScore 等
+    -- ========================================================
     FUNCTION normalize_ranking_result(pData JSON) RETURN JSON AS
         lResult JSON;
+        lArr  JSON;
     BEGIN
-        IF json_typeof(pData) = 'array' THEN
+        -- 不能对 IN 参数 pData 赋值（Kingbase/Oracle 风格包体会报语法错误），用局部变量
+        lArr := pData;
+        IF json_typeof(lArr) = 'object' AND lArr ? 'rankings' THEN
+            lArr := lArr->'rankings';
+        END IF;
+
+        IF json_typeof(lArr) = 'array' THEN
             SELECT json_agg(json_build_object(
                 'rank',         r.rank,
-                'customerId',   r.customer_id,
-                'rScore',       r.r_score,
-                'fScore',       r.f_score,
-                'mScore',       r.m_score,
-                'rfmScore',     r.rfm_score,
-                'totalAmount',  r.total_amount,
-                'orderCount',   r.order_count,
-                'segmentCode',  r.seg_code,
-                'segmentName',  r.seg_name
-            ) ORDER BY r.rfm_score DESC)
+                'customerId',   COALESCE(r.customer_id, r.customer_id_str),
+                'rScore',       COALESCE(r.r_score, r.r_score_num),
+                'fScore',       COALESCE(r.f_score, r.f_score_num),
+                'mScore',       COALESCE(r.m_score, r.m_score_num),
+                'rfmScore',     COALESCE(r.rfm_score_num, (COALESCE(r.r_score, r.r_score_num, 0) + COALESCE(r.f_score, r.f_score_num, 0) + COALESCE(r.m_score, r.m_score_num, 0))::NUMERIC),
+                'totalAmount',  COALESCE(r.total_amount_num, r.metric_value),
+                'orderCount',   COALESCE(r.order_count_num, r.metric_value),
+                'segmentCode',  map_segment_name_to_code(r.seg_name),
+                'segmentName',  map_segment_name_to_name(r.seg_name)
+            ) ORDER BY r.rfm_score_num DESC, r.rank)
             INTO lResult
             FROM (
                 SELECT
-                    (value->>'rank')::INT        AS rank,
-                    value->>'customerId'          AS customer_id,
-                    (value->>'rScore')::INT       AS r_score,
-                    (value->>'fScore')::INT       AS f_score,
-                    (value->>'mScore')::INT       AS m_score,
-                    (value->>'rfmScore')::NUMERIC AS rfm_score,
-                    (value->>'totalAmount')::NUMERIC AS total_amount,
-                    (value->>'orderCount')::INT   AS order_count,
-                    map_segment_name_to_code(value->>'segmentName') AS seg_code,
-                    map_segment_name_to_name(map_segment_name_to_code(value->>'segmentName')) AS seg_name
-                FROM json_array_elements(pData)
+                    COALESCE((value->>'rank')::INT, row_number() OVER (ORDER BY 1)) AS rank,
+                    COALESCE(value->>'customer_id', value->>'customerId', value->>'customerIdStr', 'unknown') AS customer_id,
+                    value->>'customer_id' AS customer_id_str,
+                    COALESCE((value->>'r_score')::INT, (value->>'rScore')::INT) AS r_score,
+                    (value->>'r_score')::INT AS r_score_num,
+                    COALESCE((value->>'f_score')::INT, (value->>'fScore')::INT) AS f_score,
+                    (value->>'f_score')::INT AS f_score_num,
+                    COALESCE((value->>'m_score')::INT, (value->>'mScore')::INT) AS m_score,
+                    (value->>'m_score')::INT AS m_score_num,
+                    COALESCE(
+                        (value->>'rfmScore')::NUMERIC,
+                        (value->>'metric_value')::NUMERIC,
+                        (
+                            COALESCE((value->>'r_score')::INT, (value->>'rScore')::INT, 0) +
+                            COALESCE((value->>'f_score')::INT, (value->>'fScore')::INT, 0) +
+                            COALESCE((value->>'m_score')::INT, (value->>'mScore')::INT, 0)
+                        )::NUMERIC
+                    ) AS rfm_score_num,
+                    COALESCE((value->>'totalAmount')::NUMERIC, (value->>'metric_value')::NUMERIC) AS total_amount_num,
+                    COALESCE((value->>'orderCount')::INT, (value->>'metric_value')::INT) AS order_count_num,
+                    (value->>'metric_value')::NUMERIC AS metric_value,
+                    COALESCE(value->>'segment_name', value->>'segmentName', value->>'segment') AS seg_name
+                FROM json_array_elements(lArr)
             ) r;
-            RETURN COALESCE(lResult, pData);
+            RETURN COALESCE(lResult, lArr);
         END IF;
         RETURN pData;
     EXCEPTION WHEN OTHERS THEN
@@ -622,16 +706,24 @@ CREATE OR REPLACE PACKAGE BODY "rfmAnalysis"."pkg_rfm" AS
     END map_segment_name_to_code;
 
     -- 辅助函数：map_segment_name_to_name（分群名称 → 规范中文名）
+    -- 使用 IF/ELSIF 而非 RETURN CASE 函数(...)，兼容 Kingbase/KSQL 包体解析
     FUNCTION map_segment_name_to_name(pName VARCHAR) RETURN VARCHAR AS
+        lCode VARCHAR(10);
     BEGIN
-        RETURN CASE map_segment_name_to_code(pName)
-            WHEN 'S1' THEN '重要价值客户'
-            WHEN 'S2' THEN '重要保持客户'
-            WHEN 'S3' THEN '重要发展客户'
-            WHEN 'S4' THEN '一般价值客户'
-            WHEN 'S5' THEN '一般客户'
-            ELSE COALESCE(pName, '一般客户')
-        END;
+        lCode := map_segment_name_to_code(pName);
+        IF lCode = 'S1' THEN
+            RETURN '重要价值客户';
+        ELSIF lCode = 'S2' THEN
+            RETURN '重要保持客户';
+        ELSIF lCode = 'S3' THEN
+            RETURN '重要发展客户';
+        ELSIF lCode = 'S4' THEN
+            RETURN '一般价值客户';
+        ELSIF lCode = 'S5' THEN
+            RETURN '一般客户';
+        ELSE
+            RETURN COALESCE(pName, '一般客户');
+        END IF;
     END map_segment_name_to_name;
 
 END pkg_rfm;
